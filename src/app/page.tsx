@@ -11,10 +11,13 @@ export default function Home() {
     userData,
     showIdfierLogin,
     idfierStatus,
-    currentQRData,
     qrCodeData,
     apiError,
+    mode,
+    sentPhoto,
     handleIdfierLogin,
+    handlePhotoLogin,
+    handleRetry,
     handleCloseModal,
     handleLogout,
     handleCloseError,
@@ -30,24 +33,23 @@ export default function Home() {
       </div>
 
       <div
-        className={`w-full relative z-10 ${userData ? "max-w-6xl" : "max-w-md"
-          }`}
+        className={`w-full relative z-10 ${userData ? "max-w-5xl" : "max-w-lg"}`}
       >
         {!userData ? (
           <>
-            <MainCard onLogin={handleIdfierLogin} />
+            <MainCard onLogin={handleIdfierLogin} onPhotoLogin={handlePhotoLogin} />
             <IdfierLoginModal
               isOpen={showIdfierLogin}
               status={idfierStatus}
-              currentQRData={currentQRData}
+              mode={mode}
               qrCodeData={qrCodeData}
               apiError={apiError}
               onClose={handleCloseModal}
-              onRetry={handleIdfierLogin}
+              onRetry={handleRetry}
             />
           </>
         ) : (
-          <UserDataDisplay userData={userData} onLogout={handleLogout} />
+          <UserDataDisplay userData={userData} mode={mode} sentPhoto={sentPhoto} onLogout={handleLogout} />
         )}
       </div>
 

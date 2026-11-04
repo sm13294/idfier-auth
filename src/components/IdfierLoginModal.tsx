@@ -1,71 +1,54 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { IdfierQRCode } from "@/lib/services/IdfierQRCode";
+import type { AuthStatus, DemoMode } from "@/hooks/useIdfierAuth";
+import type { LoginSession } from "@/hooks/useIdfier";
 
 interface IdfierLoginModalProps {
   isOpen: boolean;
-  status:
-  | "idle"
-  | "loading"
-  | "pending"
-  | "started"
-  | "scanned"
-  | "success"
-  | "error"
-  | "denied";
-  currentQRData: string;
-  qrCodeData: {
-    qrReferenceSecret: string;
-    createdAt: string | Date;
-    referenceId: string;
-    deepLink: string | null;
-  } | null;
+  status: AuthStatus;
+  mode: DemoMode;
+  qrCodeData: LoginSession | null;
   apiError: string | null;
   onClose: () => void;
   onRetry: () => void;
 }
 
+const MODE_HINT: Record<DemoMode, string> = {
+  profile: "IDfier will share the picture on your IDfier profile and whether it matches your ID.",
+  photo: "IDfier will check whether the photo you gave us shows you. Your ID photo is not shared.",
+};
+
 export default function IdfierLoginModal({
   isOpen,
   status,
-  currentQRData,
+  mode,
   qrCodeData,
   apiError,
   onClose,
   onRetry,
 }: IdfierLoginModalProps) {
   const qrContainerRef = useRef<HTMLDivElement>(null);
-  const qrCodeInstance = useRef<IdfierQRCode | null>(null);
+  // The current signed payload (it changes every 2 s), for the phone button
+  const [authPayload, setAuthPayload] = useState<string | null>(null);
 
-  // QR Code generation effect
+  // One QR generator per session while the QR is on screen; stopped when the
+  // session is scanned, ends, or the modal closes
   useEffect(() => {
-    if (status === "pending" && qrCodeData && qrContainerRef.current) {
-      try {
-        qrCodeInstance.current = new IdfierQRCode(
-          qrCodeData.qrReferenceSecret,
-          qrCodeData.createdAt,
-          qrCodeData.referenceId,
-          () => {
-            // Note: currentQRData is managed by parent component
-          }
-        );
-
-        qrCodeInstance.current.start(qrContainerRef.current);
-      } catch (error) {
-        console.error("❌ Error creating IdfierQRCode:", error);
-      }
-    }
-  }, [status, qrCodeData]);
-
-  // Cleanup effect
-  useEffect(() => {
+    if (status !== "pending" || !qrCodeData || !qrContainerRef.current) return;
+    const qr = new IdfierQRCode(
+      qrCodeData.qrReferenceSecret,
+      qrCodeData.createdAt,
+      qrCodeData.referenceId,
+      (_partial, complete) => setAuthPayload(complete),
+    );
+    qr.start(qrContainerRef.current);
     return () => {
-      if (qrCodeInstance.current) {
-        qrCodeInstance.current.stop();
-      }
+      qr.stop();
+      setAuthPayload(null);
     };
-  }, []);
+  }, [status, qrCodeData]);
 
   if (!isOpen) return null;
 
@@ -85,6 +68,7 @@ export default function IdfierLoginModal({
           </div>
           <h2 className="text-2xl font-bold">Idfier Authentication</h2>
           <p className="text-blue-100 mt-1">Scan the QR code to continue</p>
+          <p className="text-blue-50/90 text-sm mt-2">{MODE_HINT[mode]}</p>
 
           <button
             onClick={onClose}
@@ -145,30 +129,14 @@ export default function IdfierLoginModal({
 
               <p className="text-sm text-gray-600 font-semibold">Or</p>
 
-              {/* Debug info - remove this in production */}
+              {/* On a phone: open the IDfier app with the same signed payload */}
               <button
+                disabled={!authPayload}
                 onClick={() => {
-                  if (qrCodeData && qrCodeData.deepLink) {
-                    console.log("Using API deep link:", qrCodeData.deepLink);
-                    window.open(qrCodeData.deepLink, "_blank");
-                  } else if (
-                    currentQRData &&
-                    currentQRData !== "Generating..." &&
-                    !currentQRData.includes("Error")
-                  ) {
-                    const deepLinkUrl = `idfier://auth?authData=${encodeURIComponent(
-                      currentQRData
-                    )}`;
-                    console.log("Using constructed deep link:", deepLinkUrl);
-                    window.open(deepLinkUrl, "_blank");
-                  } else {
-                    console.log("No valid deep link available");
-                    alert(
-                      "Deep link not available yet. Please wait for QR code to generate."
-                    );
-                  }
+                  if (!authPayload) return;
+                  window.location.href = `https://www.idfier.com/auth?authData=${encodeURIComponent(authPayload)}`;
                 }}
-                className="w-full cursor-pointer bg-blue-600 hover:bg-blue-700 text-white py-3 px-6 rounded-xl font-semibold flex items-center justify-center "
+                className="w-full cursor-pointer bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-wait text-white py-3 px-6 rounded-xl font-semibold flex items-center justify-center "
               >
                 <svg
                   className="w-5 h-5"
@@ -187,8 +155,7 @@ export default function IdfierLoginModal({
                     d="M87.1548 1.2754C82.6786 0.43794 78.0617 0 73.3426 0C70.439 0 67.5741 0.165788 64.7569 0.488414V122.183L64.8425 121.876L90.5354 147.574L90.8231 147.286C123.622 139.416 148 109.891 148 74.6722C148 54.2587 139.81 35.7584 126.538 22.2789L111.903 36.9165C120.597 46.4069 126.385 60.0338 125.916 78.0324C123.729 98.1577 112.208 113.615 96.0746 121.306L87.1542 112.384V21.9558L87.1556 21.9562L87.1548 1.2754Z"
                   />
                 </svg>
-                {/* add padding left */}
-                <span className="pl-2">Login with Idfier</span>
+                <span className="pl-2">On this phone? Open the IDfier app</span>
               </button>
             </>
           )}
@@ -211,35 +178,15 @@ export default function IdfierLoginModal({
                 </svg>
               </div>
               <h3 className="text-xl font-bold text-gray-900">
-                QR Code Scanned!
+                QR code scanned
               </h3>
-              <p className="text-gray-600">
-                Idfier app is processing the request...
+              <p className="text-gray-600 text-center">
+                Approve the request in the IDfier app.
+                <br />
+                <span className="text-sm text-gray-500">
+                  The face check runs when you approve, so it can take a few seconds.
+                </span>
               </p>
-            </>
-          )}
-
-          {status === "scanned" && (
-            <>
-              <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
-                <svg
-                  className="w-8 h-8 text-white animate-pulse"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold text-gray-900">
-                Waiting for confirmation...
-              </h3>
-              <p className="text-gray-600">Please confirm in your Idfier app</p>
             </>
           )}
 

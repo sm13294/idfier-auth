@@ -1,64 +1,36 @@
-import { NextResponse } from "next/server";
-import { IdfierService } from "@/lib/services/idfier";
+import { NextRequest, NextResponse } from "next/server";
+import { IdfierApiError, idfierFromEnv } from "@/lib/services/idfier";
 
-// Validate environment variables
-const requiredEnvVars = {
-  IDFIER_CLIENT_ID: process.env.IDFIER_CLIENT_ID,
-  IDFIER_CLIENT_SECRET: process.env.IDFIER_CLIENT_SECRET,
-  IDFIER_API_BASE_URL: process.env.IDFIER_API_BASE_URL,
-};
+// The API accepts a photo of at most 3 MB (decoded)
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
-const missingEnvVars = Object.entries(requiredEnvVars)
-  .filter(([value]) => !value)
-  .map(([key]) => key);
-
-if (missingEnvVars.length > 0) {
-  console.error("Missing required environment variables:", missingEnvVars);
-}
-
-const idfierService = new IdfierService({
-  clientId: requiredEnvVars.IDFIER_CLIENT_ID!,
-  clientSecret: requiredEnvVars.IDFIER_CLIENT_SECRET!,
-  baseUrl: requiredEnvVars.IDFIER_API_BASE_URL!,
-});
-
-export async function POST() {
+/**
+ * Starts a Login with IDfier session.
+ * Body: {} for a normal login, or { photo: "data:image/jpeg;base64,..." } for
+ * the photoMatch demo (IDfier compares that photo with the user's ID photo).
+ * Returns what the browser needs to draw the QR code.
+ */
+export async function POST(request: NextRequest) {
   try {
-    if (missingEnvVars.length > 0) {
-      return NextResponse.json(
-        {
-          error: "Server configuration error",
-          details: `Missing environment variables: ${missingEnvVars.join(
-            ", "
-          )}`,
-        },
-        { status: 500 }
-      );
+    const body = await request.json().catch(() => ({}));
+    let photo: string | undefined;
+    if (body?.photo !== undefined && body?.photo !== null) {
+      const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.photo));
+      if (!match) {
+        return NextResponse.json({ error: "The photo must be a JPEG or PNG." }, { status: 400 });
+      }
+      if (Buffer.byteLength(match[2], "base64") > MAX_PHOTO_BYTES) {
+        return NextResponse.json({ error: "The photo is larger than 3 MB." }, { status: 400 });
+      }
+      photo = body.photo;
     }
 
-    // Përdorim konfigurimin e serverit në vend të input-it të përdoruesit
-    const webHookUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"
-      }/api/auth/callback`;
-    const webSecret = process.env.IDFIER_WEB_SECRET || "default-web-secret";
-
-    const result = await idfierService.createLoginRequest({
-      webHookUrl,
-      webSecret: [webSecret],
-    });
-
-    return NextResponse.json({
-      status: "SUCCESS",
-      data: result,
-    });
+    const session = await idfierFromEnv().createLoginRequest({ photo });
+    return NextResponse.json({ status: "SUCCESS", data: session });
   } catch (error) {
-    console.error("Idfier login request error:", error);
-
-    // Provide more specific error messages
-    let errorMessage = "Failed to create login request";
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    console.error("[IDfier] create login request failed:", error instanceof Error ? error.message : error);
+    const message =
+      error instanceof IdfierApiError ? error.message : "Could not start the login. Try again.";
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

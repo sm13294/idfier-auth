@@ -1,206 +1,130 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { IdfierQRCode } from "@/lib/services/IdfierQRCode";
-import { useIdfier } from "./useIdfier";
+import { useIdfier, type IdfierUser, type LoginSession } from "./useIdfier";
 
-export interface UserData {
-  fullname: string;
-  handle: string;
-  personalNo: string;
-  country: string;
-  dateOfBirth: string;
-  authMethodId: string | number;
-}
+export type AuthStatus = "idle" | "loading" | "pending" | "started" | "success" | "error" | "denied";
+
+/**
+ * Which face check the demo shows:
+ *   profile — profilePicture: IDfier shares the picture on the user's default
+ *             profile and whether it matches their ID
+ *   photo   — photoMatch: the visitor gives this site a photo, and IDfier
+ *             says whether it shows them
+ */
+export type DemoMode = "profile" | "photo";
 
 export function useIdfierAuth() {
-  const router = useRouter();
-  const [userData, setUserData] = useState<UserData | null>(null);
+  const [userData, setUserData] = useState<IdfierUser | null>(null);
   const [showIdfierLogin, setShowIdfierLogin] = useState(false);
-  const [idfierStatus, setIdfierStatus] = useState<
-    | "idle"
-    | "loading"
-    | "pending"
-    | "started"
-    | "scanned"
-    | "success"
-    | "error"
-    | "denied"
-  >("idle");
-  const [referenceId, setReferenceId] = useState<string | null>(null);
-  const [deepLink, setDeepLink] = useState<string | null>(null);
-  const [currentQRData, setCurrentQRData] = useState<string>("Generating...");
-  const [qrCodeData, setQrCodeData] = useState<{
-    qrReferenceSecret: string;
-    createdAt: string | Date;
-    referenceId: string;
-    deepLink: string | null;
-  } | null>(null);
+  const [idfierStatus, setIdfierStatus] = useState<AuthStatus>("idle");
+  const [qrCodeData, setQrCodeData] = useState<LoginSession | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [mode, setMode] = useState<DemoMode>("profile");
+  // The photo sent for photoMatch, shown next to the result
+  const [sentPhoto, setSentPhoto] = useState<string | null>(null);
+  // Remembered for "Try again"
+  const lastRequest = useRef<{ mode: DemoMode; photo?: string }>({ mode: "profile" });
 
-  // Refs
-  const qrContainerRef = useRef<HTMLDivElement>(null);
-  const qrCodeInstance = useRef<IdfierQRCode | null>(null);
-  const cleanupPollingRef = useRef<(() => void) | null>(null);
-
-  // Hooks
+  const stopPollingRef = useRef<(() => void) | null>(null);
   const { createLoginRequest, pollResult } = useIdfier();
 
-  // QR Code generation effect
-  useEffect(() => {
-    if (idfierStatus === "pending" && qrCodeData && qrContainerRef.current) {
-      try {
-        qrCodeInstance.current = new IdfierQRCode(
-          qrCodeData.qrReferenceSecret,
-          qrCodeData.createdAt,
-          qrCodeData.referenceId,
-          (qrData: string, completeQR: string) => {
-            setCurrentQRData(completeQR || "Error generating QR");
-          }
-        );
-
-        qrCodeInstance.current.start(qrContainerRef.current);
-
-        const timeout = setTimeout(() => {
-          if (currentQRData === "Generating...") {
-            setCurrentQRData("Error: QR Code generation timeout");
-          }
-        }, 5000); // 5 seconds timeout
-
-        return () => clearTimeout(timeout);
-      } catch (error) {
-        console.error("❌ Error creating IdfierQRCode:", error);
-        setCurrentQRData("Error creating QR code");
-      }
-    }
-  }, [idfierStatus, qrCodeData, currentQRData]);
-
-  // Cleanup effect
-  useEffect(() => {
-    return () => {
-      if (cleanupPollingRef.current) {
-        cleanupPollingRef.current();
-      }
-      if (qrCodeInstance.current) {
-        qrCodeInstance.current.stop();
-      }
-    };
+  const stopPolling = useCallback(() => {
+    stopPollingRef.current?.();
+    stopPollingRef.current = null;
   }, []);
 
-  // Handle denied status redirect
+  useEffect(() => stopPolling, [stopPolling]);
+
+  // A denied login closes the modal after a moment
   useEffect(() => {
-    if (idfierStatus === "denied") {
-      const timer = setTimeout(() => {
-        setShowIdfierLogin(false);
-        setIdfierStatus("idle");
-        router.push("/");
-      }, 2000);
+    if (idfierStatus !== "denied") return;
+    const timer = setTimeout(() => {
+      setShowIdfierLogin(false);
+      setIdfierStatus("idle");
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [idfierStatus]);
 
-      return () => clearTimeout(timer);
-    }
-  }, [idfierStatus, router]);
+  const startLogin = useCallback(
+    async (nextMode: DemoMode, photo?: string) => {
+      stopPolling();
+      lastRequest.current = { mode: nextMode, photo };
+      setMode(nextMode);
+      setSentPhoto(nextMode === "photo" ? photo ?? null : null);
+      setIdfierStatus("loading");
+      setShowIdfierLogin(true);
+      setApiError(null);
+      setQrCodeData(null);
 
-  const handleIdfierLogin = useCallback(async () => {
-    // Cleanup any existing polling
-    if (cleanupPollingRef.current) {
-      cleanupPollingRef.current();
-      cleanupPollingRef.current = null;
-    }
-
-    setIdfierStatus("loading");
-    setShowIdfierLogin(true);
-    setApiError(null);
-
-    try {
-      const result = await createLoginRequest();
-
-      if (result) {
-        setReferenceId(result.referenceId);
-        setDeepLink(result.deepLink);
-        setQrCodeData(result);
+      try {
+        const session = await createLoginRequest(nextMode === "photo" ? photo : undefined);
+        setQrCodeData(session);
         setIdfierStatus("pending");
 
-        const cleanupPolling = await pollResult(
-          result.referenceId,
-          (user) => {
-            setIdfierStatus("success");
-            if (qrCodeInstance.current) {
-              qrCodeInstance.current.stop();
-            }
+        stopPollingRef.current = pollResult(session, {
+          onStatus: (status) => {
+            if (status === "pending" || status === "started") setIdfierStatus(status);
+          },
+          onApproved: (user) => {
+            stopPollingRef.current = null;
             setUserData(user);
+            setIdfierStatus("success");
             setShowIdfierLogin(false);
           },
-          (status) => {
-            // Handle status changes
-            if (status === "started") {
-              setIdfierStatus("started");
-            } else if (status === "scanned") {
-              setIdfierStatus("scanned");
-            } else if (status === "pending") {
-              setIdfierStatus("pending");
-            } else if (status === "denied") {
-              setIdfierStatus("denied");
-            }
+          onDenied: () => {
+            stopPollingRef.current = null;
+            setIdfierStatus("denied");
           },
-          (error) => {
+          onError: (message) => {
+            stopPollingRef.current = null;
+            setApiError(message);
             setIdfierStatus("error");
-            if (qrCodeInstance.current) {
-              qrCodeInstance.current.stop();
-            }
-            setApiError(error);
-          }
-        );
-
-        // Store cleanup function
-        cleanupPollingRef.current = cleanupPolling;
-      } else {
+          },
+        });
+      } catch (error) {
+        setApiError(error instanceof Error ? error.message : "Could not start the login.");
         setIdfierStatus("error");
-        setApiError("Failed to create login request");
       }
-    } catch (error) {
-      setIdfierStatus("error");
-      setApiError("An unexpected error occurred");
-      console.error("Unexpected error:", error);
-    }
-  }, [createLoginRequest, pollResult]);
+    },
+    [createLoginRequest, pollResult, stopPolling],
+  );
+
+  const handleIdfierLogin = useCallback(() => startLogin("profile"), [startLogin]);
+  const handlePhotoLogin = useCallback((photo: string) => startLogin("photo", photo), [startLogin]);
+  const handleRetry = useCallback(
+    () => startLogin(lastRequest.current.mode, lastRequest.current.photo),
+    [startLogin],
+  );
 
   const handleCloseModal = useCallback(() => {
+    stopPolling();
     setShowIdfierLogin(false);
     setIdfierStatus("idle");
-    if (cleanupPollingRef.current) {
-      cleanupPollingRef.current();
-    }
-  }, []);
+  }, [stopPolling]);
 
   const handleLogout = useCallback(() => {
+    stopPolling();
     setUserData(null);
+    setSentPhoto(null);
     setShowIdfierLogin(false);
     setIdfierStatus("idle");
     setApiError(null);
-    if (cleanupPollingRef.current) {
-      cleanupPollingRef.current();
-    }
-  }, []);
+  }, [stopPolling]);
 
-  const handleCloseError = useCallback(() => {
-    setApiError(null);
-  }, []);
+  const handleCloseError = useCallback(() => setApiError(null), []);
 
   return {
-    // State
     userData,
     showIdfierLogin,
     idfierStatus,
-    currentQRData,
     qrCodeData,
     apiError,
-
-    // Refs
-    qrContainerRef,
-
-    // Actions
+    mode,
+    sentPhoto,
     handleIdfierLogin,
+    handlePhotoLogin,
+    handleRetry,
     handleCloseModal,
     handleLogout,
     handleCloseError,

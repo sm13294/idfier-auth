@@ -1,78 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import { IdfierService } from "@/lib/services/idfier";
+import { IdfierApiError, idfierFromEnv } from "@/lib/services/idfier";
 
-// Validate environment variables
-const requiredEnvVars = {
-  IDFIER_CLIENT_ID: process.env.IDFIER_CLIENT_ID,
-  IDFIER_CLIENT_SECRET: process.env.IDFIER_CLIENT_SECRET,
-  IDFIER_API_BASE_URL: process.env.IDFIER_API_BASE_URL,
-};
-
-const missingEnvVars = Object.entries(requiredEnvVars)
-  .filter(([value]) => !value)
-  .map(([key]) => key);
-
-if (missingEnvVars.length > 0) {
-  console.error("Missing required environment variables:", missingEnvVars);
-}
-
-const idfierService = new IdfierService({
-  clientId: requiredEnvVars.IDFIER_CLIENT_ID!,
-  clientSecret: requiredEnvVars.IDFIER_CLIENT_SECRET!,
-  baseUrl: requiredEnvVars.IDFIER_API_BASE_URL!,
-});
-
+/**
+ * The session's status, and the user's data once approved.
+ *
+ * A demo shortcut: a real integration keeps the referenceId in an httpOnly
+ * cookie and logs the user in on the server (Integration Guide, step 4),
+ * rather than handing the data to the browser.
+ */
 export async function POST(request: NextRequest) {
+  const { referenceId } = await request.json().catch(() => ({}));
+  if (typeof referenceId !== "string" || !referenceId) {
+    return NextResponse.json({ error: "Missing referenceId" }, { status: 400 });
+  }
+
   try {
-    if (missingEnvVars.length > 0) {
-      return NextResponse.json(
-        {
-          error: "Server configuration error",
-          details: `Missing environment variables: ${missingEnvVars.join(
-            ", "
-          )}`,
-        },
-        { status: 500 }
-      );
-    }
-
-    const { referenceId } = await request.json();
-
-    if (!referenceId) {
-      return NextResponse.json(
-        { error: "Missing referenceId" },
-        { status: 400 }
-      );
-    }
-
-    const result = await idfierService.getResult(referenceId);
-
-    if (!result) {
-      return NextResponse.json({
-        status: "SUCCESS",
-        data: {
-          user: null,
-          session: {
-            referenceId: referenceId,
-            status: "pending",
-            expiresAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-          },
-        },
-      });
-    }
-    return NextResponse.json({
-      status: "SUCCESS",
-      data: result,
-    });
+    const result = await idfierFromEnv().getResult(referenceId);
+    return NextResponse.json({ status: "SUCCESS", data: result });
   } catch (error) {
-    console.error("Idfier result check error:", error);
-
-    let errorMessage = "Failed to check result";
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    const httpStatus = error instanceof IdfierApiError ? error.httpStatus : 500;
+    console.error("[IDfier] result check failed:", httpStatus, error instanceof Error ? error.message : error);
+    // 404: the session doesn't exist (or belongs to another client): final
+    return NextResponse.json(
+      {
+        error:
+          httpStatus === 404
+            ? "This login session no longer exists. Start a new one."
+            : error instanceof IdfierApiError
+              ? error.message
+              : "Could not check the login.",
+        final: httpStatus === 404,
+      },
+      { status: httpStatus === 404 ? 404 : 502 },
+    );
   }
 }

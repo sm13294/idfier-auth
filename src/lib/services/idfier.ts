@@ -1,149 +1,118 @@
+/**
+ * Server-side client for the IDfier business API (Login with IDfier).
+ * See idfier_api/docs/02-business-authentication-api.md.
+ *
+ * The API reads JSON bodies only. (This client used to send form-encoded
+ * bodies: the server then saw no referenceId, answered 400 on every result
+ * check, and the demo waited forever even after the user approved.)
+ */
+
 export interface IdfierConfig {
   clientId: string;
   clientSecret: string;
+  /** e.g. https://api.idfier.com/api/v3 */
   baseUrl: string;
 }
 
 export interface CreateLoginRequestParams {
-  webHookUrl: string;
-  webSecret: string[];
+  /**
+   * photoMatch: a JPEG or PNG of the customer, base64 (a data: URL is fine),
+   * at most 3 MB. IDfier compares it with their ID document photo when they
+   * approve. Needs the photoMatch scope on the business client.
+   */
+  photo?: string;
 }
 
-export interface LoginRequestResult {
+export interface LoginSession {
   referenceId: string;
-  deepLink: string;
-  universalLink: string;
-}
-
-export interface UserData {
-  id: string;
-  personalNo: string;
-  fullname: string;
-  handle: string;
-  authMethodId: string;
-  dateOfBirth: string;
-  country: string;
-}
-
-export interface SessionData {
-  referenceId: string;
-  status: "pending" | "scanned" | "approved" | "expired" | "failed";
-  expiresAt: string;
+  qrReferenceSecret: string;
   createdAt: string;
 }
 
+export type SessionStatus = "pending" | "started" | "approved" | "denied" | "error";
+
+/**
+ * The customer's data: always `id`, plus the fields in the client's scopes.
+ * Face checks (see docs/05-data-fields-reference.md#face-checks):
+ *   photoMatch / photoMatchScore                      (scope photoMatch, with a photo)
+ *   profilePicture / profilePictureMatch / ...Score   (scope profilePicture)
+ * A check is left out when it isn't possible (e.g. BankID, no profile picture).
+ */
+export interface IdfierUser {
+  id: string;
+  photoMatch?: boolean;
+  photoMatchScore?: number;
+  profilePicture?: string;
+  profilePictureMatch?: boolean;
+  profilePictureMatchScore?: number;
+  [field: string]: unknown;
+}
+
 export interface AuthResult {
-  user?: UserData;
-  session: SessionData;
+  user: IdfierUser | null;
+  session: {
+    referenceId: string;
+    status: SessionStatus;
+    method: "idfier" | "eudi_wallet" | null;
+    expiresAt: string;
+    createdAt: string;
+  };
+}
+
+/** An error answer from the IDfier API, with its message and HTTP status. */
+export class IdfierApiError extends Error {
+  constructor(message: string, public httpStatus: number) {
+    super(message);
+  }
 }
 
 export class IdfierService {
-  private config: IdfierConfig;
+  constructor(private config: IdfierConfig) {}
 
-  constructor(config: IdfierConfig) {
-    this.config = config;
-  }
-
-  async createLoginRequest(
-    params: CreateLoginRequestParams
-  ): Promise<LoginRequestResult> {
-    if (
-      !this.config.baseUrl ||
-      !this.config.clientSecret ||
-      !this.config.clientId
-    ) {
-      throw new Error(
-        "Idfier configuration is incomplete. Please check environment variables."
-      );
+  private async post<T>(path: string, body: unknown): Promise<T> {
+    const { baseUrl, clientId, clientSecret } = this.config;
+    if (!baseUrl || !clientId || !clientSecret) {
+      throw new IdfierApiError("IDfier configuration is incomplete. Check the environment variables.", 500);
     }
-
-    const requestUrl = `${this.config.baseUrl}/business/auth/request`;
-
-    const formData = new URLSearchParams();
-    formData.append("webHookUrl", params.webHookUrl);
-    formData.append("webSecret", params.webSecret.join(","));
-
-    const response = await fetch(requestUrl, {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        clientId: this.config.clientId,
-        clientSecret: this.config.clientSecret,
+        "Content-Type": "application/json",
+        clientid: clientId,
+        clientsecret: clientSecret,
       },
-      body: formData,
+      body: JSON.stringify(body ?? {}),
+      cache: "no-store",
     });
 
-    if (!response.ok) {
-      // Try to get error details from response
-      let errorDetails = "";
-      try {
-        const errorResponse = await response.text();
-        errorDetails = errorResponse;
-      } catch (e) {
-        errorDetails = "Could not read error response";
-      }
-
-      throw new Error(
-        `Failed to create login request: ${response.status} ${response.statusText}. Details: ${errorDetails}`
+    let json: { status?: number; data?: T & { error?: string } } | null = null;
+    try {
+      json = await response.json();
+    } catch {
+      /* not JSON */
+    }
+    if (!response.ok || json?.status !== 100 || !json.data) {
+      throw new IdfierApiError(
+        json?.data?.error || `IDfier API ${path} failed (HTTP ${response.status})`,
+        response.status,
       );
     }
-
-    const data = await response.json();
-
-    if (data.status !== 100) {
-      throw new Error("Failed to create login request");
-    }
-
-    return data.data;
+    return json.data;
   }
 
-  async getResult(referenceId: string): Promise<AuthResult | null> {
-    // Validate config
-    if (
-      !this.config.baseUrl ||
-      !this.config.clientSecret ||
-      !this.config.clientId
-    ) {
-      throw new Error(
-        "Idfier configuration is incomplete. Please check environment variables."
-      );
-    }
-
-    const formData = new URLSearchParams();
-    formData.append("referenceId", referenceId);
-
-    const response = await fetch(
-      `${this.config.baseUrl}/business/auth/result`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          clientId: this.config.clientId,
-          clientSecret: this.config.clientSecret,
-        },
-        body: formData,
-      }
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const data = await response.json();
-
-    if (data.status !== 100) {
-      return null;
-    }
-
-    // Return the full result with session and user data
-    return {
-      user: data.data?.user || null,
-      session: {
-        referenceId: referenceId,
-        status: data.data?.session?.status || "pending",
-        expiresAt: data.data?.session?.expiresAt || new Date().toISOString(),
-        createdAt: data.data?.session?.createdAt || new Date().toISOString(),
-      },
-    };
+  createLoginRequest(params: CreateLoginRequestParams = {}): Promise<LoginSession> {
+    return this.post<LoginSession>("/business/auth/request", params.photo ? { photo: params.photo } : {});
   }
+
+  getResult(referenceId: string): Promise<AuthResult> {
+    return this.post<AuthResult>("/business/auth/result", { referenceId });
+  }
+}
+
+export function idfierFromEnv(): IdfierService {
+  return new IdfierService({
+    clientId: process.env.IDFIER_CLIENT_ID ?? "",
+    clientSecret: process.env.IDFIER_CLIENT_SECRET ?? "",
+    baseUrl: process.env.IDFIER_API_BASE_URL ?? "",
+  });
 }
