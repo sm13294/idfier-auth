@@ -6,8 +6,9 @@ const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
 /**
  * Starts a Login with IDfier session.
- * Body: {} for a normal login, or { photo: "data:image/jpeg;base64,..." } for
- * the photoMatch demo (IDfier compares that photo with the user's ID photo).
+ * Body: {} for a normal login (Demo A), or { photo: "data:image/jpeg;base64,..." }
+ * for a photo check (Demo B). A photo check is its own request: it asks only
+ * for photoMatch, so the user shares nothing but the yes/no and the score.
  * Returns what the browser needs to draw the QR code.
  */
 export async function POST(request: NextRequest) {
@@ -25,7 +26,9 @@ export async function POST(request: NextRequest) {
       photo = body.photo;
     }
 
-    const session = await idfierFromEnv().createLoginRequest({ photo });
+    const session = await idfierFromEnv().createLoginRequest(
+      photo ? { photo, scopes: ["photoMatch"] } : {},
+    );
     return NextResponse.json({ status: "SUCCESS", data: session });
   } catch (error) {
     console.error("[IDfier] create login request failed:", error instanceof Error ? error.message : error);

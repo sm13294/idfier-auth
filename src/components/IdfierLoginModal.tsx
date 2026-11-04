@@ -17,7 +17,7 @@ interface IdfierLoginModalProps {
 
 const MODE_HINT: Record<DemoMode, string> = {
   profile: "IDfier will share the picture on your IDfier profile and whether it matches your ID.",
-  photo: "IDfier will check whether the photo you gave us shows you. Your ID photo is not shared.",
+  photo: "A photo check only: IDfier says whether the photo you gave us shows you. Nothing else is shared.",
 };
 
 export default function IdfierLoginModal({

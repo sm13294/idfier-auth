@@ -82,7 +82,8 @@ export default function MainCard({ onLogin, onPhotoLogin }: MainCardProps) {
           <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Demo B · Photo check</p>
           <h2 className="text-lg font-bold text-gray-900 mt-1">Upload a photo of yourself</h2>
           <p className="text-sm text-gray-600 mt-1 mb-4">
-            Give us a photo, then sign in. IDfier tells us whether it shows you, with a match score.
+            Give us a photo and approve in the IDfier app. IDfier tells us only whether it shows you,
+            with a match score. No other data is shared.
           </p>
 
           <div className="flex items-center gap-4 mb-4">
@@ -124,7 +125,7 @@ export default function MainCard({ onLogin, onPhotoLogin }: MainCardProps) {
             className="w-full bg-indigo-600 hover:bg-indigo-700 cursor-pointer text-white py-4 px-6 rounded-xl font-bold text-lg shadow flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <IdfierMark />
-            <span>Login with IDfier and check photo</span>
+            <span>Check photo with IDfier</span>
           </button>
         </section>
       </div>

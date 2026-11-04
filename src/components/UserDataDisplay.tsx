@@ -138,7 +138,9 @@ export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }:
           <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-5 overflow-hidden">
             <img src="/icon.png" alt="IDfier logo" className="w-20 h-20 object-cover" />
           </div>
-          <h1 className="text-3xl font-bold mb-2">Signed in with IDfier</h1>
+          <h1 className="text-3xl font-bold mb-2">
+            {mode === "photo" ? "Photo check done" : "Signed in with IDfier"}
+          </h1>
           <p className="text-green-100 text-lg">This is what the business receives.</p>
         </div>
 
@@ -147,6 +149,12 @@ export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }:
           {mode === "photo" ? <PhotoMatchPanel user={userData} sentPhoto={sentPhoto} /> : <ProfilePicturePanel user={userData} />}
           {mode === "photo" && hasProfilePictureScope ? <ProfilePicturePanel user={userData} /> : null}
 
+          {mode === "photo" && fields.length === 0 ? (
+            <p className="text-sm text-gray-600">
+              A photo check shares nothing else: no name, no email, no other data. Only the answer
+              above, and an ID for this site.
+            </p>
+          ) : (
           <section>
             <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Verified data</p>
             {fields.length > 0 ? (
@@ -165,6 +173,7 @@ export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }:
               User ID for this site: <span className="font-mono break-all">{userData.id}</span>
             </p>
           </section>
+          )}
         </div>
 
         <div className="bg-gray-100 px-8 py-6 flex justify-center">

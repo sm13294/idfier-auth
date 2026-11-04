@@ -21,6 +21,12 @@ export interface CreateLoginRequestParams {
    * approve. Needs the photoMatch scope on the business client.
    */
   photo?: string;
+  /**
+   * The scopes this session asks for, a subset of the client's. Without it,
+   * all of them. ["photoMatch"] with a photo is a photo check on its own:
+   * the user is asked only about the photo and nothing else is shared.
+   */
+  scopes?: string[];
 }
 
 export interface LoginSession {
@@ -101,7 +107,10 @@ export class IdfierService {
   }
 
   createLoginRequest(params: CreateLoginRequestParams = {}): Promise<LoginSession> {
-    return this.post<LoginSession>("/business/auth/request", params.photo ? { photo: params.photo } : {});
+    return this.post<LoginSession>("/business/auth/request", {
+      ...(params.photo && { photo: params.photo }),
+      ...(params.scopes && { scopes: params.scopes }),
+    });
   }
 
   getResult(referenceId: string): Promise<AuthResult> {
