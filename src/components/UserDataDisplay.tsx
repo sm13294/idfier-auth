@@ -199,7 +199,7 @@ function OngoingAccessPanel({
               type="button"
               onClick={read}
               disabled={state.kind === "reading"}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold cursor-pointer disabled:opacity-50"
             >
               {state.kind === "reading" ? "Reading…" : "Read my data again from IDfier"}
             </button>
@@ -247,14 +247,14 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
   return (
     <div className="max-w-5xl w-full mx-auto px-4">
       <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="bg-gradient-to-br from-green-500 via-emerald-600 to-teal-600 p-10 text-white text-center">
+        <div className="bg-slate-900 p-10 text-white text-center">
           <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-5 overflow-hidden">
             <img src="/icon.png" alt="IDfier logo" className="w-20 h-20 object-cover" />
           </div>
           <h1 className="text-3xl font-bold mb-2">
             {mode === "photo" ? "Photo check done" : "Signed in with IDfier"}
           </h1>
-          <p className="text-green-100 text-lg">This is what the business receives.</p>
+          <p className="text-slate-300 text-lg">This is what the business receives.</p>
         </div>
 
         <div className="p-6 bg-gray-50 space-y-6">
@@ -300,7 +300,7 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
         <div className="bg-gray-100 px-8 py-6 flex justify-center">
           <button
             onClick={onLogout}
-            className="px-8 cursor-pointer py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg"
+            className="px-8 cursor-pointer py-3 bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-semibold text-lg"
           >
             Try another demo
           </button>

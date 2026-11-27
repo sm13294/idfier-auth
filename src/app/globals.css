@@ -10,19 +10,42 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* IDfier's blue, as on idfier.com */
+  --color-brand-50: #e1f4fb;
+  --color-brand-100: #b2e3f5;
+  --color-brand-500: #18a4e0;
+  --color-brand-600: #1296d2;
+  --color-brand-700: #0884bf;
+  --color-brand-800: #0873ab;
+  --color-brand-900: #005489;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* The scenario pane, when another scenario is picked */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.demo-panel-in {
+  animation: panel-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-panel-in {
+    animation: none;
+  }
 }
 
 /* Custom animations */

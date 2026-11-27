@@ -26,16 +26,17 @@ export default function Home() {
   } = useIdfierAuth();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-blue-200/20 rounded-full -translate-x-1/2 -translate-y-1/2 animate-pulse"></div>
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-purple-200/20 rounded-full translate-x-1/2 translate-y-1/2 animate-pulse delay-1000"></div>
-        <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-indigo-200/20 rounded-full -translate-x-1/2 -translate-y-1/2 animate-pulse delay-2000"></div>
-      </div>
+    <div className="relative min-h-screen bg-[#f4f7fa]">
+      {/* A soft wash of IDfier's blue behind the top of the page */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_100%_at_15%_0%,rgba(24,164,224,0.13),transparent)]"
+      />
 
       <div
-        className={`w-full relative z-10 ${userData ? "max-w-5xl" : "max-w-lg"}`}
+        className={`relative z-10 mx-auto w-full px-5 sm:px-8 ${
+          userData ? "max-w-5xl py-8" : "max-w-6xl py-10 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:py-16"
+        }`}
       >
         {!userData ? (
           <>

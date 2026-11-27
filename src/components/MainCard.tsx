@@ -4,16 +4,83 @@ import { useRef, useState } from "react";
 import { photoToJpegDataUrl } from "@/lib/photo";
 
 interface MainCardProps {
-  /** Demo A: login; IDfier shares the profile picture + whether it matches */
+  /** Sign in; IDfier shares the profile picture + whether it matches */
   onLogin: () => void;
-  /** Demo B: login with a photo; IDfier says whether it shows the user */
+  /** Photo check; IDfier says whether the photo shows the user */
   onPhotoLogin: (photo: string) => void;
-  /** Demo C: login with ongoing access; the site only stores the user's id */
+  /** Sign in with ongoing access; the site only stores the user's id */
   onOngoingLogin: () => void;
 }
 
-const IdfierMark = ({ className = "w-6 h-6" }: { className?: string }) => (
-  <svg className={className} fill="white" viewBox="0 0 148 148" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+type DemoId = "profile" | "photo" | "ongoing";
+
+interface Demo {
+  id: DemoId;
+  no: string;
+  name: string;
+  /** One line under the name in the list */
+  line: string;
+  title: string;
+  body: string;
+  /** What this site gets back, as the API names it */
+  receives: Array<[field: string, meaning: string]>;
+  footnote: string;
+  cta: string;
+  isNew?: boolean;
+}
+
+const DEMOS: Demo[] = [
+  {
+    id: "profile",
+    no: "01",
+    name: "Sign in",
+    line: "Verified data and a profile picture check",
+    title: "Sign in with a verified identity",
+    body: "Scan the code with the IDfier app and approve. The site gets the data it asked for, once.",
+    receives: [
+      ["id", "A stable ID for you on this site"],
+      ["fullname, email …", "The fields in this demo's scopes"],
+      ["profilePicture", "The picture on your IDfier profile"],
+      ["profilePictureMatch", "Whether it matches your ID, with a score"],
+    ],
+    footnote: "Your ID photo is never shared with this site.",
+    cta: "Login with IDfier",
+  },
+  {
+    id: "photo",
+    no: "02",
+    name: "Photo check",
+    line: "Is this photo really you? Yes or no",
+    title: "Check a photo against your ID",
+    body: "Give the site a photo and approve in the app. IDfier compares it with the photo on your ID.",
+    receives: [
+      ["id", "A stable ID for you on this site"],
+      ["photoMatch", "Yes or no: the photo shows you"],
+      ["photoMatchScore", "How close the match is, 0 to 100"],
+    ],
+    footnote: "Nothing else is shared: no name, no email. The photo is deleted after the check.",
+    cta: "Check photo with IDfier",
+  },
+  {
+    id: "ongoing",
+    no: "03",
+    name: "Ongoing access",
+    line: "The site stores only an ID, not your data",
+    title: "Let the site read your data when it needs it",
+    body: "Agree to ongoing access in the app. The site keeps an ID for you and reads your current data from IDfier, until you remove access.",
+    receives: [
+      ["id", "The only thing this site stores"],
+      ["session.access", "\"ongoing\" once you agree"],
+      ["GET /business/users/:id", "Your current data, on request"],
+    ],
+    footnote: "You can remove access in the IDfier app at any time.",
+    cta: "Login with ongoing access",
+    isNew: true,
+  },
+];
+
+const IdfierMark = ({ className = "w-5 h-5" }: { className?: string }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 148 148" xmlns="http://www.w3.org/2000/svg" aria-hidden>
     <path
       fillRule="evenodd"
       clipRule="evenodd"
@@ -28,10 +95,13 @@ const IdfierMark = ({ className = "w-6 h-6" }: { className?: string }) => (
 );
 
 export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: MainCardProps) {
+  const [selected, setSelected] = useState<DemoId>("profile");
   const fileInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+
+  const demo = DEMOS.find((d) => d.id === selected) ?? DEMOS[0];
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -48,58 +118,112 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
     }
   };
 
+  const needsPhoto = demo.id === "photo" && !photo;
+  const start = () => {
+    if (demo.id === "profile") onLogin();
+    else if (demo.id === "ongoing") onOngoingLogin();
+    else if (photo) onPhotoLogin(photo);
+  };
+
   return (
-    <div className="bg-white/90 backdrop-blur-sm rounded-3xl shadow-2xl p-8 sm:p-10 border border-white/20">
-      <div className="mb-8 text-center">
-        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 via-indigo-600 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-lg overflow-hidden">
-          <img src="/icon.png" alt="IDfier logo" className="w-20 h-20 object-cover" />
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:items-start">
+      {/* Left: what this is, and the scenarios */}
+      <div>
+        <div className="flex items-center gap-3">
+          <img src="/icon.png" alt="" className="h-9 w-9 rounded-lg" />
+          <span className="text-sm font-semibold tracking-wide text-slate-900">
+            IDfier <span className="font-normal text-slate-500">· Business demo</span>
+          </span>
         </div>
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Login with IDfier</h1>
-        <p className="text-gray-600">
-          Demos of IDfier&apos;s face checks and ongoing access. Your ID photo is never shared with
-          this site.
+
+        <h1 className="mt-8 text-[clamp(2rem,4.2vw,3rem)] font-semibold leading-[1.08] tracking-tight text-slate-900">
+          See what a business gets from Login with IDfier.
+        </h1>
+        <p className="mt-4 max-w-md text-base leading-relaxed text-slate-600">
+          Pick a scenario and approve it in the IDfier app. Afterwards this site shows you exactly what
+          it received.
         </p>
+
+        <div
+          role="tablist"
+          aria-label="Demo scenarios"
+          className="mt-8 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
+        >
+          {DEMOS.map((d) => {
+            const active = d.id === selected;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls="demo-panel"
+                onClick={() => setSelected(d.id)}
+                className={`group cursor-pointer rounded-xl px-3 py-2.5 text-center transition-colors duration-200 lg:flex lg:items-baseline lg:gap-5 lg:rounded-none lg:border-t lg:border-slate-200 lg:px-1 lg:py-5 lg:text-left lg:last:border-b ${
+                  active ? "bg-white shadow-sm lg:bg-transparent lg:shadow-none" : "hover:bg-white/60 lg:hover:bg-transparent"
+                }`}
+              >
+                <span
+                  className={`hidden font-mono text-xs tabular-nums lg:inline ${
+                    active ? "text-brand-700" : "text-slate-400"
+                  }`}
+                >
+                  {d.no}
+                </span>
+                <span className="min-w-0 lg:flex-1">
+                  <span
+                    className={`block text-sm font-semibold lg:text-lg ${
+                      active ? "text-slate-900" : "text-slate-500 group-hover:text-slate-800"
+                    }`}
+                  >
+                    {d.name}
+                    {d.isNew ? (
+                      <span className="ml-2 hidden rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-brand-800 lg:inline">
+                        New
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 hidden text-sm text-slate-500 lg:block">{d.line}</span>
+                </span>
+                <span
+                  aria-hidden
+                  className={`hidden text-lg transition-all duration-200 lg:inline ${
+                    active ? "translate-x-0 text-brand-700 opacity-100" : "-translate-x-1 text-slate-300 opacity-0 group-hover:opacity-100"
+                  }`}
+                >
+                  →
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="space-y-5">
-        {/* Demo A: profile picture */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <p className="text-xs font-bold text-blue-600 uppercase tracking-wide">Demo A · Profile picture</p>
-          <h2 className="text-lg font-bold text-gray-900 mt-1">Use your IDfier profile picture</h2>
-          <p className="text-sm text-gray-600 mt-1 mb-4">
-            Sign in. IDfier shares the picture on your default IDfier profile and whether it matches
-            your ID.
-          </p>
-          <button
-            type="button"
-            onClick={onLogin}
-            className="w-full bg-blue-600 hover:bg-blue-700 cursor-pointer text-white py-4 px-6 rounded-xl font-bold text-lg shadow flex items-center justify-center gap-3"
-          >
-            <IdfierMark />
-            <span>Login with IDfier</span>
-          </button>
-        </section>
+      {/* Right: the selected scenario */}
+      <div
+        id="demo-panel"
+        role="tabpanel"
+        key={demo.id}
+        className="demo-panel-in rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] sm:p-9"
+      >
+        <p className="font-mono text-xs text-brand-700">
+          {demo.no} <span className="text-slate-300">/</span> {demo.name}
+        </p>
+        <h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{demo.title}</h2>
+        <p className="mt-2 leading-relaxed text-slate-600">{demo.body}</p>
 
-        {/* Demo B: photo the site has */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Demo B · Photo check</p>
-          <h2 className="text-lg font-bold text-gray-900 mt-1">Upload a photo of yourself</h2>
-          <p className="text-sm text-gray-600 mt-1 mb-4">
-            Give us a photo and approve in the IDfier app. IDfier tells us only whether it shows you,
-            with a match score. No other data is shared.
-          </p>
-
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-20 h-20 rounded-full bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
+        {demo.id === "photo" ? (
+          <div className="mt-6 flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white">
               {photo ? (
-                <img src={photo} alt="Your photo" className="w-full h-full object-cover" />
+                <img src={photo} alt="Your photo" className="h-full w-full object-cover" />
               ) : (
-                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                <svg className="h-7 w-7 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               )}
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 flex-1">
               <input
                 ref={fileInput}
                 type="file"
@@ -112,43 +236,38 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
                 type="button"
                 onClick={() => fileInput.current?.click()}
                 disabled={preparing}
-                className="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-50 cursor-pointer disabled:opacity-50"
+                className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400 disabled:opacity-50"
               >
                 {preparing ? "Preparing…" : photo ? "Choose another photo" : "Choose or take a photo"}
               </button>
-              <p className="text-xs text-gray-500 mt-2">A clear photo of your face. It&apos;s deleted after the check.</p>
-              {photoError ? <p className="text-xs text-red-600 mt-1">{photoError}</p> : null}
+              <p className="mt-1.5 text-xs text-slate-500">A clear photo of your face.</p>
+              {photoError ? <p className="mt-1 text-xs text-red-600">{photoError}</p> : null}
             </div>
           </div>
+        ) : null}
 
-          <button
-            type="button"
-            onClick={() => photo && onPhotoLogin(photo)}
-            disabled={!photo || preparing}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 cursor-pointer text-white py-4 px-6 rounded-xl font-bold text-lg shadow flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <IdfierMark />
-            <span>Check photo with IDfier</span>
-          </button>
-        </section>
+        <div className="mt-7">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">This site receives</p>
+          <dl className="mt-2 divide-y divide-slate-100 border-y border-slate-100">
+            {demo.receives.map(([field, meaning]) => (
+              <div key={field} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,11rem)_1fr]">
+                <dt className="font-mono text-[13px] text-slate-900 break-words">{field}</dt>
+                <dd className="text-sm text-slate-600">{meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
-        {/* Demo C: ongoing access */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Demo C · Ongoing access</p>
-          <h2 className="text-lg font-bold text-gray-900 mt-1">Let us read your data when we need it</h2>
-          <p className="text-sm text-gray-600 mt-1 mb-4">
-            Sign in and agree to ongoing access. This site then stores only an ID for you, and reads
-            your data from IDfier when it needs it. You can remove access in the IDfier app at any time.
-          </p>
-          <button
-            type="button"
-            onClick={onOngoingLogin}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 cursor-pointer text-white py-4 px-6 rounded-xl font-bold text-lg shadow flex items-center justify-center gap-3"
-          >
-            <IdfierMark />
-            <span>Login with ongoing access</span>
-          </button>
-        </section>
+        <button
+          type="button"
+          onClick={start}
+          disabled={needsPhoto || preparing}
+          className="mt-7 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-700 px-6 py-3.5 text-base font-semibold text-white transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          <IdfierMark />
+          <span>{needsPhoto ? "Choose a photo first" : demo.cta}</span>
+        </button>
+        <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>
       </div>
     </div>
   );

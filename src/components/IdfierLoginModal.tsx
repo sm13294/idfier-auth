@@ -57,10 +57,10 @@ export default function IdfierLoginModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-blue-600 p-6 text-white text-center relative">
+        <div className="bg-slate-900 p-6 text-white text-center relative">
           <div className="flex items-center justify-center mb-4">
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center overflow-hidden">
               <img
@@ -70,9 +70,9 @@ export default function IdfierLoginModal({
               />
             </div>
           </div>
-          <h2 className="text-2xl font-bold">Idfier Authentication</h2>
-          <p className="text-blue-100 mt-1">Scan the QR code to continue</p>
-          <p className="text-blue-50/90 text-sm mt-2">{MODE_HINT[mode]}</p>
+          <h2 className="text-2xl font-semibold tracking-tight">Login with IDfier</h2>
+          <p className="text-slate-300 mt-1">Scan the QR code to continue</p>
+          <p className="text-slate-400 text-sm mt-2">{MODE_HINT[mode]}</p>
 
           <button
             onClick={onClose}
@@ -146,7 +146,7 @@ export default function IdfierLoginModal({
                   if (!authPayload) return;
                   window.location.href = `https://www.idfier.com/auth?authData=${encodeURIComponent(authPayload)}`;
                 }}
-                className="w-full cursor-pointer bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-wait text-white py-3 px-6 rounded-xl font-semibold flex items-center justify-center "
+                className="w-full cursor-pointer bg-brand-700 hover:bg-brand-800 disabled:opacity-50 disabled:cursor-wait text-white py-3 px-6 rounded-xl font-semibold flex items-center justify-center "
               >
                 <svg
                   className="w-5 h-5"
