@@ -27,6 +27,12 @@ export interface CreateLoginRequestParams {
    * the user is asked only about the photo and nothing else is shared.
    */
   scopes?: string[];
+  /**
+   * "ongoing": ask the customer to let this business read their data again
+   * later with their id (GET /business/users/:id), so it doesn't have to
+   * store the data. See idfier_api/docs/10-ongoing-access.md.
+   */
+  access?: "once" | "ongoing";
 }
 
 export interface LoginSession {
@@ -60,14 +66,27 @@ export interface AuthResult {
     referenceId: string;
     status: SessionStatus;
     method: "idfier" | "eudi_wallet" | null;
+    /** "ongoing" once approved: the customer agreed to ongoing access */
+    access?: "once" | "ongoing";
     expiresAt: string;
     createdAt: string;
   };
 }
 
+/** A customer's current data, read again with their id (ongoing access). */
+export interface UserRead {
+  user: IdfierUser;
+  access: { scopes: string[]; grantedAt: string };
+}
+
 /** An error answer from the IDfier API, with its message and HTTP status. */
 export class IdfierApiError extends Error {
-  constructor(message: string, public httpStatus: number) {
+  constructor(
+    message: string,
+    public httpStatus: number,
+    /** e.g. "consent_required": the customer removed access, or it lapsed */
+    public code?: string,
+  ) {
     super(message);
   }
 }
@@ -75,23 +94,27 @@ export class IdfierApiError extends Error {
 export class IdfierService {
   constructor(private config: IdfierConfig) {}
 
-  private async post<T>(path: string, body: unknown): Promise<T> {
+  private post<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>("POST", path, body);
+  }
+
+  private async request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
     const { baseUrl, clientId, clientSecret } = this.config;
     if (!baseUrl || !clientId || !clientSecret) {
       throw new IdfierApiError("IDfier configuration is incomplete. Check the environment variables.", 500);
     }
     const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
-      method: "POST",
+      method,
       headers: {
         "Content-Type": "application/json",
         clientid: clientId,
         clientsecret: clientSecret,
       },
-      body: JSON.stringify(body ?? {}),
+      ...(method === "POST" && { body: JSON.stringify(body ?? {}) }),
       cache: "no-store",
     });
 
-    let json: { status?: number; data?: T & { error?: string } } | null = null;
+    let json: { status?: number; data?: T & { error?: string; code?: string } } | null = null;
     try {
       json = await response.json();
     } catch {
@@ -101,6 +124,7 @@ export class IdfierService {
       throw new IdfierApiError(
         json?.data?.error || `IDfier API ${path} failed (HTTP ${response.status})`,
         response.status,
+        json?.data?.code,
       );
     }
     return json.data;
@@ -110,7 +134,13 @@ export class IdfierService {
     return this.post<LoginSession>("/business/auth/request", {
       ...(params.photo && { photo: params.photo }),
       ...(params.scopes && { scopes: params.scopes }),
+      ...(params.access && { access: params.access }),
     });
+  }
+
+  /** Ongoing access: the customer's current data, by the id from login. */
+  getUser(id: string): Promise<UserRead> {
+    return this.request<UserRead>("GET", `/business/users/${encodeURIComponent(id)}`);
   }
 
   getResult(referenceId: string): Promise<AuthResult> {

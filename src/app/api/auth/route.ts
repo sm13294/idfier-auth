@@ -9,6 +9,8 @@ const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
  * Body: {} for a normal login (Demo A), or { photo: "data:image/jpeg;base64,..." }
  * for a photo check (Demo B). A photo check is its own request: it asks only
  * for photoMatch, so the user shares nothing but the yes/no and the score.
+ * { access: "ongoing" } (Demo C) asks the user to let this site read their
+ * data again later, so it only has to store their id.
  * Returns what the browser needs to draw the QR code.
  */
 export async function POST(request: NextRequest) {
@@ -27,7 +29,11 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await idfierFromEnv().createLoginRequest(
-      photo ? { photo, scopes: ["photoMatch"] } : {},
+      photo
+        ? { photo, scopes: ["photoMatch"] }
+        : body?.access === "ongoing"
+          ? { access: "ongoing" }
+          : {},
     );
     return NextResponse.json({ status: "SUCCESS", data: session });
   } catch (error) {

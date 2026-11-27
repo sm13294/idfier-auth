@@ -9,26 +9,33 @@ const MAX_FAILURES = 5;
 
 export interface PollHandlers {
   onStatus: (status: SessionStatus) => void;
-  onApproved: (user: IdfierUser) => void;
+  /** `access` is "ongoing" when the user agreed to ongoing access */
+  onApproved: (user: IdfierUser, access: "once" | "ongoing") => void;
   onDenied: () => void;
   onError: (message: string) => void;
 }
 
 /** Talks to this demo's own API routes (which call IDfier server-side). */
 export const useIdfier = () => {
-  /** Starts a session; `photo` (a JPEG data URL) asks for a photoMatch check. */
-  const createLoginRequest = useCallback(async (photo?: string): Promise<LoginSession> => {
+  /**
+   * Starts a session. `photo` (a JPEG data URL) asks for a photoMatch check;
+   * `access: "ongoing"` asks to read the user's data again later.
+   */
+  const createLoginRequest = useCallback(
+    async (options: { photo?: string; access?: "ongoing" } = {}): Promise<LoginSession> => {
     const response = await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(photo ? { photo } : {}),
+      body: JSON.stringify(options),
     });
     const json = await response.json().catch(() => null);
     if (!response.ok || json?.status !== "SUCCESS") {
       throw new Error(json?.error || `Could not start the login (HTTP ${response.status})`);
     }
     return json.data as LoginSession;
-  }, []);
+    },
+    [],
+  );
 
   /**
    * Checks the session every 2 s until it ends: approved, denied, error or
@@ -68,12 +75,12 @@ export const useIdfier = () => {
         failures = 0;
         const { user, session: s } = json.data as {
           user: IdfierUser | null;
-          session: { status: SessionStatus; expiresAt?: string };
+          session: { status: SessionStatus; expiresAt?: string; access?: "once" | "ongoing" };
         };
         if (s.expiresAt) expiresAt = Date.parse(s.expiresAt);
         handlers.onStatus(s.status);
 
-        if (s.status === "approved" && user) return handlers.onApproved(user);
+        if (s.status === "approved" && user) return handlers.onApproved(user, s.access === "ongoing" ? "ongoing" : "once");
         if (s.status === "denied") return handlers.onDenied();
         if (s.status === "error") return handlers.onError("The login failed in the IDfier app. Try again.");
         next();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { IdfierUser } from "@/hooks/useIdfier";
 import type { DemoMode } from "@/hooks/useIdfierAuth";
 
@@ -8,6 +9,8 @@ interface UserDataDisplayProps {
   mode: DemoMode;
   /** The photo this site sent for photoMatch (Demo B) */
   sentPhoto: string | null;
+  /** "ongoing" when the user agreed to ongoing access (Demo C) */
+  access: "once" | "ongoing";
   onLogout: () => void;
 }
 
@@ -127,7 +130,117 @@ function PhotoMatchPanel({ user, sentPhoto }: { user: IdfierUser; sentPhoto: str
   );
 }
 
-export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }: UserDataDisplayProps) {
+type ReadState =
+  | { kind: "idle" }
+  | { kind: "reading" }
+  | { kind: "ok"; at: Date; scopes: string[] }
+  | { kind: "removed" }
+  | { kind: "gone" }
+  | { kind: "error"; message: string };
+
+/**
+ * Demo C: what the site stores (only the id), and reading the user's data
+ * again from IDfier. `onRead` replaces the data shown below with what IDfier
+ * answered now, or clears it when access is gone.
+ */
+function OngoingAccessPanel({
+  id,
+  access,
+  onRead,
+}: {
+  id: string;
+  access: "once" | "ongoing";
+  onRead: (user: IdfierUser | null) => void;
+}) {
+  const [state, setState] = useState<ReadState>({ kind: "idle" });
+
+  const read = async () => {
+    setState({ kind: "reading" });
+    try {
+      const response = await fetch("/api/user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await response.json().catch(() => null);
+      if (json?.status === "SUCCESS") {
+        onRead(json.data.user as IdfierUser);
+        setState({ kind: "ok", at: new Date(), scopes: json.data.access?.scopes ?? [] });
+      } else if (json?.status === "CONSENT_REQUIRED") {
+        onRead(null);
+        setState({ kind: "removed" });
+      } else if (json?.status === "NOT_FOUND") {
+        onRead(null);
+        setState({ kind: "gone" });
+      } else {
+        setState({ kind: "error", message: json?.error || `Could not read the data (HTTP ${response.status})` });
+      }
+    } catch {
+      setState({ kind: "error", message: "Could not reach the server." });
+    }
+  };
+
+  return (
+    <section className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+      <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Ongoing access</p>
+
+      {access === "ongoing" ? (
+        <>
+          <p className="mt-3 text-gray-700">
+            You agreed to ongoing access. This is all the site has to store about you:
+          </p>
+          <p className="mt-2 font-mono text-sm bg-gray-100 rounded-lg px-3 py-2 break-all">{id}</p>
+          <p className="mt-3 text-sm text-gray-600">
+            With this ID the site reads your current data from IDfier when it needs it. Remove access in the
+            IDfier app, then read again to see what the site gets.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={read}
+              disabled={state.kind === "reading"}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
+            >
+              {state.kind === "reading" ? "Reading…" : "Read my data again from IDfier"}
+            </button>
+            {state.kind === "ok" ? (
+              <span className="text-sm text-green-700">
+                ✓ Read at {state.at.toLocaleTimeString()}
+                {state.scopes.length > 0 ? ` · scopes: ${state.scopes.join(", ")}` : ""}
+              </span>
+            ) : null}
+          </div>
+          {state.kind === "removed" ? (
+            <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
+              IDfier answered <span className="font-mono">403 consent_required</span>: you removed this
+              site&apos;s access, or it lapsed. The site can no longer read your data and has to ask you to
+              log in again.
+            </p>
+          ) : null}
+          {state.kind === "gone" ? (
+            <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
+              IDfier answered <span className="font-mono">404</span>: there is no access for this ID (for
+              example, the IDfier account was deleted).
+            </p>
+          ) : null}
+          {state.kind === "error" ? <p className="mt-3 text-sm text-red-600">{state.message}</p> : null}
+        </>
+      ) : (
+        <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
+          This login was approved as a one-time login (<span className="font-mono">session.access: &quot;once&quot;</span>),
+          so the site can&apos;t read your data again later. That happens when the IDfier app is too old to show
+          ongoing access, or when an EU wallet was used.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, access, onLogout }: UserDataDisplayProps) {
+  // Demo C: the data shown is replaced by each read; null once access is gone
+  const [readData, setReadData] = useState<IdfierUser | null | undefined>(undefined);
+  const userData: IdfierUser = readData === undefined ? loginData : readData ?? { id: loginData.id };
+  const accessGone = readData === null;
   const fields = Object.entries(userData).filter(([key]) => key !== "id" && !FACE_FIELDS.has(key));
   const hasProfilePictureScope = "profilePicture" in userData;
 
@@ -146,7 +259,13 @@ export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }:
 
         <div className="p-6 bg-gray-50 space-y-6">
           {/* The demo's face check first, then any other check the client has */}
-          {mode === "photo" ? <PhotoMatchPanel user={userData} sentPhoto={sentPhoto} /> : <ProfilePicturePanel user={userData} />}
+          {mode === "ongoing" ? (
+            <OngoingAccessPanel id={loginData.id} access={access} onRead={setReadData} />
+          ) : mode === "photo" ? (
+            <PhotoMatchPanel user={userData} sentPhoto={sentPhoto} />
+          ) : (
+            <ProfilePicturePanel user={userData} />
+          )}
           {mode === "photo" && hasProfilePictureScope ? <ProfilePicturePanel user={userData} /> : null}
 
           {mode === "photo" && fields.length === 0 ? (
@@ -166,6 +285,8 @@ export default function UserDataDisplay({ userData, mode, sentPhoto, onLogout }:
                   </div>
                 ))}
               </div>
+            ) : accessGone ? (
+              <p className="text-gray-600">Nothing: the site no longer has access to your data.</p>
             ) : (
               <p className="text-gray-600">No other fields are in this client&apos;s scopes.</p>
             )}

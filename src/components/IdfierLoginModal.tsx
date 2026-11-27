@@ -10,6 +10,8 @@ interface IdfierLoginModalProps {
   status: AuthStatus;
   mode: DemoMode;
   qrCodeData: LoginSession | null;
+  /** Demo B: the photo being checked */
+  photo?: string | null;
   apiError: string | null;
   onClose: () => void;
   onRetry: () => void;
@@ -18,6 +20,7 @@ interface IdfierLoginModalProps {
 const MODE_HINT: Record<DemoMode, string> = {
   profile: "IDfier will share the picture on your IDfier profile and whether it matches your ID.",
   photo: "A photo check only: IDfier says whether the photo you gave us shows you. Nothing else is shared.",
+  ongoing: "Ongoing access: this site asks to read your data again later, until you remove access in the IDfier app.",
 };
 
 export default function IdfierLoginModal({
@@ -25,6 +28,7 @@ export default function IdfierLoginModal({
   status,
   mode,
   qrCodeData,
+  photo,
   apiError,
   onClose,
   onRetry,
@@ -119,6 +123,12 @@ export default function IdfierLoginModal({
           {status === "pending" && (
             <>
               <h3 className="text-xl font-bold text-gray-900">Scan QR Code</h3>
+              {mode === "photo" && photo ? (
+                <div className="flex items-center gap-3 rounded-xl bg-indigo-50 px-3 py-2">
+                  <img src={photo} alt="Photo to check" className="w-10 h-10 rounded-full object-cover" />
+                  <p className="text-sm text-indigo-900">This photo will be checked against your ID in IDfier.</p>
+                </div>
+              ) : null}
               <p className="text-gray-600">
                 Use the IDfier app to scan this code
               </p>
@@ -160,7 +170,34 @@ export default function IdfierLoginModal({
             </>
           )}
 
-          {status === "started" && (
+          {status === "started" && mode === "photo" && photo && (
+            <>
+              <style>{`
+                @keyframes idfier-scan { 0% { top: 0% } 50% { top: calc(100% - 3px) } 100% { top: 0% } }
+                @keyframes idfier-ring { 0%,100% { box-shadow: 0 0 0 0 rgba(99,102,241,.45) } 50% { box-shadow: 0 0 0 10px rgba(99,102,241,0) } }
+              `}</style>
+              <div
+                className="relative w-40 h-40 rounded-2xl overflow-hidden border-4 border-indigo-200"
+                style={{ animation: "idfier-ring 1.6s ease-in-out infinite" }}
+              >
+                <img src={photo} alt="Your photo being checked" className="w-full h-full object-cover" />
+                <div
+                  className="absolute left-0 right-0 h-[3px] bg-indigo-500 shadow-[0_0_12px_rgba(99,102,241,.9)]"
+                  style={{ animation: "idfier-scan 1.8s ease-in-out infinite" }}
+                />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900">Comparing your photo…</h3>
+              <p className="text-gray-600 text-center">
+                Approve in the IDfier app. IDfier then compares this photo with the photo on your ID.
+                <br />
+                <span className="text-sm text-gray-500">
+                  This site never sees your ID photo. It only gets yes/no and a score.
+                </span>
+              </p>
+            </>
+          )}
+
+          {status === "started" && !(mode === "photo" && photo) && (
             <>
               <div className="w-16 h-16 bg-gradient-to-r from-yellow-500 to-orange-500 rounded-full flex items-center justify-center">
                 <svg

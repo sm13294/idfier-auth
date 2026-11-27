@@ -8,6 +8,8 @@ interface MainCardProps {
   onLogin: () => void;
   /** Demo B: login with a photo; IDfier says whether it shows the user */
   onPhotoLogin: (photo: string) => void;
+  /** Demo C: login with ongoing access; the site only stores the user's id */
+  onOngoingLogin: () => void;
 }
 
 const IdfierMark = ({ className = "w-6 h-6" }: { className?: string }) => (
@@ -25,7 +27,7 @@ const IdfierMark = ({ className = "w-6 h-6" }: { className?: string }) => (
   </svg>
 );
 
-export default function MainCard({ onLogin, onPhotoLogin }: MainCardProps) {
+export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: MainCardProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -54,7 +56,8 @@ export default function MainCard({ onLogin, onPhotoLogin }: MainCardProps) {
         </div>
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Login with IDfier</h1>
         <p className="text-gray-600">
-          Two demos of IDfier&apos;s face checks. Your ID photo is never shared with this site.
+          Demos of IDfier&apos;s face checks and ongoing access. Your ID photo is never shared with
+          this site.
         </p>
       </div>
 
@@ -126,6 +129,24 @@ export default function MainCard({ onLogin, onPhotoLogin }: MainCardProps) {
           >
             <IdfierMark />
             <span>Check photo with IDfier</span>
+          </button>
+        </section>
+
+        {/* Demo C: ongoing access */}
+        <section className="rounded-2xl border border-gray-200 bg-white p-5">
+          <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Demo C · Ongoing access</p>
+          <h2 className="text-lg font-bold text-gray-900 mt-1">Let us read your data when we need it</h2>
+          <p className="text-sm text-gray-600 mt-1 mb-4">
+            Sign in and agree to ongoing access. This site then stores only an ID for you, and reads
+            your data from IDfier when it needs it. You can remove access in the IDfier app at any time.
+          </p>
+          <button
+            type="button"
+            onClick={onOngoingLogin}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 cursor-pointer text-white py-4 px-6 rounded-xl font-bold text-lg shadow flex items-center justify-center gap-3"
+          >
+            <IdfierMark />
+            <span>Login with ongoing access</span>
           </button>
         </section>
       </div>

@@ -11,8 +11,11 @@ export type AuthStatus = "idle" | "loading" | "pending" | "started" | "success" 
  *             profile and whether it matches their ID
  *   photo   — photoMatch: the visitor gives this site a photo, and IDfier
  *             says whether it shows them
+ * and ongoing access:
+ *   ongoing — the site asks to read the user's data again later, and only
+ *             stores their id
  */
-export type DemoMode = "profile" | "photo";
+export type DemoMode = "profile" | "photo" | "ongoing";
 
 export function useIdfierAuth() {
   const [userData, setUserData] = useState<IdfierUser | null>(null);
@@ -23,6 +26,8 @@ export function useIdfierAuth() {
   const [mode, setMode] = useState<DemoMode>("profile");
   // The photo sent for photoMatch, shown next to the result
   const [sentPhoto, setSentPhoto] = useState<string | null>(null);
+  // What the user agreed to: "ongoing" only when they approved ongoing access
+  const [access, setAccess] = useState<"once" | "ongoing">("once");
   // Remembered for "Try again"
   const lastRequest = useRef<{ mode: DemoMode; photo?: string }>({ mode: "profile" });
 
@@ -58,7 +63,9 @@ export function useIdfierAuth() {
       setQrCodeData(null);
 
       try {
-        const session = await createLoginRequest(nextMode === "photo" ? photo : undefined);
+        const session = await createLoginRequest(
+          nextMode === "photo" ? { photo } : nextMode === "ongoing" ? { access: "ongoing" } : {},
+        );
         setQrCodeData(session);
         setIdfierStatus("pending");
 
@@ -66,8 +73,9 @@ export function useIdfierAuth() {
           onStatus: (status) => {
             if (status === "pending" || status === "started") setIdfierStatus(status);
           },
-          onApproved: (user) => {
+          onApproved: (user, agreedAccess) => {
             stopPollingRef.current = null;
+            setAccess(agreedAccess);
             setUserData(user);
             setIdfierStatus("success");
             setShowIdfierLogin(false);
@@ -92,6 +100,7 @@ export function useIdfierAuth() {
 
   const handleIdfierLogin = useCallback(() => startLogin("profile"), [startLogin]);
   const handlePhotoLogin = useCallback((photo: string) => startLogin("photo", photo), [startLogin]);
+  const handleOngoingLogin = useCallback(() => startLogin("ongoing"), [startLogin]);
   const handleRetry = useCallback(
     () => startLogin(lastRequest.current.mode, lastRequest.current.photo),
     [startLogin],
@@ -106,6 +115,7 @@ export function useIdfierAuth() {
   const handleLogout = useCallback(() => {
     stopPolling();
     setUserData(null);
+    setAccess("once");
     setSentPhoto(null);
     setShowIdfierLogin(false);
     setIdfierStatus("idle");
@@ -122,8 +132,10 @@ export function useIdfierAuth() {
     apiError,
     mode,
     sentPhoto,
+    access,
     handleIdfierLogin,
     handlePhotoLogin,
+    handleOngoingLogin,
     handleRetry,
     handleCloseModal,
     handleLogout,

@@ -15,8 +15,10 @@ export default function Home() {
     apiError,
     mode,
     sentPhoto,
+    access,
     handleIdfierLogin,
     handlePhotoLogin,
+    handleOngoingLogin,
     handleRetry,
     handleCloseModal,
     handleLogout,
@@ -37,19 +39,30 @@ export default function Home() {
       >
         {!userData ? (
           <>
-            <MainCard onLogin={handleIdfierLogin} onPhotoLogin={handlePhotoLogin} />
+            <MainCard
+              onLogin={handleIdfierLogin}
+              onPhotoLogin={handlePhotoLogin}
+              onOngoingLogin={handleOngoingLogin}
+            />
             <IdfierLoginModal
               isOpen={showIdfierLogin}
               status={idfierStatus}
               mode={mode}
               qrCodeData={qrCodeData}
+              photo={sentPhoto}
               apiError={apiError}
               onClose={handleCloseModal}
               onRetry={handleRetry}
             />
           </>
         ) : (
-          <UserDataDisplay userData={userData} mode={mode} sentPhoto={sentPhoto} onLogout={handleLogout} />
+          <UserDataDisplay
+            userData={userData}
+            mode={mode}
+            sentPhoto={sentPhoto}
+            access={access}
+            onLogout={handleLogout}
+          />
         )}
       </div>
 
