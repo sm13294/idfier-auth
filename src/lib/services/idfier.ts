@@ -79,6 +79,26 @@ export interface UserRead {
   access: { scopes: string[]; grantedAt: string };
 }
 
+/**
+ * A verification link (idfier_api docs/08-verification-links.md). Its `url`
+ * (https://www.idfier.com/v/<token>) is returned only when it is created.
+ */
+export interface VerificationLink {
+  id: string;
+  url: string;
+  expiresAt: string;
+}
+
+export type LinkStatus = "sent" | "opened" | "approved" | "denied" | "cancelled" | "expired";
+
+export interface LinkResult {
+  id: string;
+  status: LinkStatus;
+  /** How the customer answered; "document": scanned their ID document, without the app */
+  method: "idfier" | "eudi_wallet" | "document" | null;
+  result: IdfierUser | null;
+}
+
 /** An error answer from the IDfier API, with its message and HTTP status. */
 export class IdfierApiError extends Error {
   constructor(
@@ -141,6 +161,23 @@ export class IdfierService {
   /** Ongoing access: the customer's current data, by the id from login. */
   getUser(id: string): Promise<UserRead> {
     return this.request<UserRead>("GET", `/business/users/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * A verification link for someone without the IDfier app: on an iPhone its
+   * address opens the IDfier App Clip, where they scan their ID document.
+   * Uses one verification credit.
+   */
+  createLink(): Promise<VerificationLink> {
+    return this.post<VerificationLink>("/business/links", {
+      expiresInDays: 1,
+      sendEmail: false,
+      createdBy: "IDfier business demo",
+    });
+  }
+
+  getLink(id: string): Promise<LinkResult> {
+    return this.request<LinkResult>("GET", `/business/links/${encodeURIComponent(id)}`);
   }
 
   getResult(referenceId: string): Promise<AuthResult> {

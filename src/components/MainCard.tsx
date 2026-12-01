@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { photoToJpegDataUrl } from "@/lib/photo";
+import ClipPanel from "./ClipPanel";
 
 interface MainCardProps {
   /** Sign in; IDfier shares the profile picture + whether it matches */
@@ -12,7 +13,7 @@ interface MainCardProps {
   onOngoingLogin: () => void;
 }
 
-type DemoId = "profile" | "photo" | "ongoing";
+type DemoId = "profile" | "photo" | "ongoing" | "clip";
 
 interface Demo {
   id: DemoId;
@@ -75,6 +76,22 @@ const DEMOS: Demo[] = [
     ],
     footnote: "You can remove access in the IDfier app at any time.",
     cta: "Login with ongoing access",
+  },
+  {
+    id: "clip",
+    no: "04",
+    name: "No app",
+    line: "Verify with an ID document, nothing installed",
+    title: "Verify without the IDfier app",
+    body: "Scan the code with your iPhone's Camera. The IDfier App Clip opens: scan your passport, ID card or driving licence and take a selfie. Nothing is installed and no account is made.",
+    receives: [
+      ["id", "A stable ID for you on this site"],
+      ["fullname, ageOver18 …", "What a document can answer of this demo's scopes"],
+      ["authLevel", "Gold when the chip was read, otherwise Bronze"],
+      ["method", "\"document\": you verified without the app"],
+    ],
+    footnote: "Email, handle and profile picture come from an IDfier profile, so a document can't share them.",
+    cta: "Show App Clip code",
     isNew: true,
   },
 ];
@@ -147,7 +164,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
         <div
           role="tablist"
           aria-label="Demo scenarios"
-          className="mt-8 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
+          className="mt-8 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-4 bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
         >
           {DEMOS.map((d) => {
             const active = d.id === selected;
@@ -258,6 +275,13 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
           </dl>
         </div>
 
+        {demo.id === "clip" ? (
+          <>
+            <ClipPanel />
+            <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>
+          </>
+        ) : (
+          <>
         <button
           type="button"
           onClick={start}
@@ -268,6 +292,8 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
           <span>{needsPhoto ? "Choose a photo first" : demo.cta}</span>
         </button>
         <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>
+          </>
+        )}
       </div>
     </div>
   );
