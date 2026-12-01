@@ -182,16 +182,16 @@ function OngoingAccessPanel({
 
   return (
     <section className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
-      <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Ongoing access</p>
+      <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Connected app</p>
 
       {access === "ongoing" ? (
         <>
           <p className="mt-3 text-gray-700">
-            You agreed to ongoing access. This is all the site has to store about you:
+            This site is now one of your connected apps. This is all it has to store about you:
           </p>
           <p className="mt-2 font-mono text-sm bg-gray-100 rounded-lg px-3 py-2 break-all">{id}</p>
           <p className="mt-3 text-sm text-gray-600">
-            With this ID the site reads your current data from IDfier when it needs it. Remove access in the
+            With this ID the site reads your current data from IDfier when it needs it. Disconnect it in the
             IDfier app, then read again to see what the site gets.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -212,14 +212,14 @@ function OngoingAccessPanel({
           </div>
           {state.kind === "removed" ? (
             <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
-              IDfier answered <span className="font-mono">403 consent_required</span>: you removed this
-              site&apos;s access, or it lapsed. The site can no longer read your data and has to ask you to
-              log in again.
+              IDfier answered <span className="font-mono">403 consent_required</span>: you disconnected this
+              site in the IDfier app, or the connection lapsed. The site can no longer read your data and has
+              to ask you to connect again.
             </p>
           ) : null}
           {state.kind === "gone" ? (
             <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
-              IDfier answered <span className="font-mono">404</span>: there is no access for this ID (for
+              IDfier answered <span className="font-mono">404</span>: there is no connection for this ID (for
               example, the IDfier account was deleted).
             </p>
           ) : null}
@@ -228,8 +228,8 @@ function OngoingAccessPanel({
       ) : (
         <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
           This login was approved as a one-time login (<span className="font-mono">session.access: &quot;once&quot;</span>),
-          so the site can&apos;t read your data again later. That happens when the IDfier app is too old to show
-          ongoing access, or when an EU wallet was used.
+          so the site isn&apos;t connected and can&apos;t read your data again later. That happens when the IDfier app
+          is too old to show connected apps, or when an EU wallet was used.
         </p>
       )}
     </section>

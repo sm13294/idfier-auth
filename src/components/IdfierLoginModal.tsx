@@ -20,7 +20,7 @@ interface IdfierLoginModalProps {
 const MODE_HINT: Record<DemoMode, string> = {
   profile: "IDfier will share the picture on your IDfier profile and whether it matches your ID.",
   photo: "A photo check only: IDfier says whether the photo you gave us shows you. Nothing else is shared.",
-  ongoing: "Ongoing access: this site asks to read your data again later, until you remove access in the IDfier app.",
+  ongoing: "Connected app: this site asks to read your data again later, until you disconnect it in the IDfier app.",
 };
 
 export default function IdfierLoginModal({
