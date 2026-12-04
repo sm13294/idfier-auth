@@ -7,8 +7,9 @@ import QRCode from "qrcode";
   Demo D: verifying without the IDfier app. The QR code holds a verification
   link (https://www.idfier.com/v/<token>). Scanned with an iPhone's Camera it
   opens the IDfier App Clip: the person scans their ID document and takes a
-  selfie, and installs nothing. With IDfier installed the link opens the app;
-  on Android or a computer, the link page on idfier.com.
+  selfie, or signs in with their IDfier account, and installs nothing. With
+  IDfier installed the link opens the app; on Android or a computer, the link
+  page on idfier.com.
 
   The link is created only when asked for: each one uses a verification
   credit.
@@ -26,7 +27,7 @@ type State =
 const POLL_MS = 3000;
 
 const METHODS: Record<string, string> = {
-  idfier: "the IDfier app",
+  idfier: "an IDfier account",
   eudi_wallet: "an EU Digital Identity Wallet",
   document: "an ID document, without the app",
 };

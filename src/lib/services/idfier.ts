@@ -165,14 +165,19 @@ export class IdfierService {
 
   /**
    * A verification link for someone without the IDfier app: on an iPhone its
-   * address opens the IDfier App Clip, where they scan their ID document.
-   * Uses one verification credit.
+   * address opens the IDfier App Clip, where they scan their ID document or
+   * sign in with their IDfier account. Uses one verification credit.
+   *
+   * The demo's scopes without profilePicture: the clip offers signing in only
+   * for links without a face check, and App Review tries the clip with the
+   * review account.
    */
   createLink(): Promise<VerificationLink> {
     return this.post<VerificationLink>("/business/links", {
       expiresInDays: 1,
       sendEmail: false,
       createdBy: "IDfier business demo",
+      scopes: ["fullname", "email", "country", "handle", "personalNo", "dateOfBirth"],
     });
   }
 
