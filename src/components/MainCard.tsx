@@ -177,12 +177,12 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
                 aria-controls="demo-panel"
                 onClick={() => setSelected(d.id)}
                 className={`group cursor-pointer rounded-xl px-3 py-2.5 text-center transition-colors duration-200 lg:flex lg:items-baseline lg:gap-5 lg:rounded-none lg:border-t lg:border-slate-200 lg:px-1 lg:py-5 lg:text-left lg:last:border-b ${
-                  active ? "bg-white shadow-sm lg:bg-transparent lg:shadow-none" : "hover:bg-white/60 lg:hover:bg-transparent"
+                  active ? "bg-raised shadow-sm lg:bg-transparent lg:shadow-none" : "hover:bg-raised/60 lg:hover:bg-transparent"
                 }`}
               >
                 <span
                   className={`hidden font-mono text-xs tabular-nums lg:inline ${
-                    active ? "text-brand-700" : "text-slate-400"
+                    active ? "text-brand-700 dark:text-brand-500" : "text-slate-400"
                   }`}
                 >
                   {d.no}
@@ -195,7 +195,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
                   >
                     {d.name}
                     {d.isNew ? (
-                      <span className="ml-2 hidden rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-brand-800 lg:inline">
+                      <span className="ml-2 hidden rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-brand-800 dark:bg-brand-900/50 dark:text-brand-100 lg:inline">
                         New
                       </span>
                     ) : null}
@@ -205,7 +205,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
                 <span
                   aria-hidden
                   className={`hidden text-lg transition-all duration-200 lg:inline ${
-                    active ? "translate-x-0 text-brand-700 opacity-100" : "-translate-x-1 text-slate-300 opacity-0 group-hover:opacity-100"
+                    active ? "translate-x-0 text-brand-700 dark:text-brand-500 opacity-100" : "-translate-x-1 text-slate-300 opacity-0 group-hover:opacity-100"
                   }`}
                 >
                   →
@@ -221,9 +221,9 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
         id="demo-panel"
         role="tabpanel"
         key={demo.id}
-        className="demo-panel-in rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] sm:p-9"
+        className="demo-panel-in rounded-3xl border border-slate-200 bg-surface p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] sm:p-9"
       >
-        <p className="font-mono text-xs text-brand-700">
+        <p className="font-mono text-xs text-brand-700 dark:text-brand-500">
           {demo.no} <span className="text-slate-300">/</span> {demo.name}
         </p>
         <h2 className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{demo.title}</h2>
@@ -231,7 +231,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
 
         {demo.id === "photo" ? (
           <div className="mt-6 flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-surface">
               {photo ? (
                 <img src={photo} alt="Your photo" className="h-full w-full object-cover" />
               ) : (
@@ -253,7 +253,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
                 type="button"
                 onClick={() => fileInput.current?.click()}
                 disabled={preparing}
-                className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400 disabled:opacity-50"
+                className="cursor-pointer rounded-lg border border-slate-300 bg-surface px-3.5 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400 disabled:opacity-50"
               >
                 {preparing ? "Preparing…" : photo ? "Choose another photo" : "Choose or take a photo"}
               </button>

@@ -131,7 +131,7 @@ export default function ClipPanel() {
           Not the IDfier app: the Camera. With IDfier installed the code opens the app instead; on Android or a
           computer, the link page.
         </p>
-        <a href={state.url} target="_blank" rel="noreferrer" className="mt-3 break-all text-xs text-brand-700 underline">
+        <a href={state.url} target="_blank" rel="noreferrer" className="mt-3 break-all text-xs text-brand-700 dark:text-brand-500 underline">
           {state.url}
         </a>
         <button

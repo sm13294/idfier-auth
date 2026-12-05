@@ -57,10 +57,10 @@ export default function IdfierLoginModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
+    <div className="fixed inset-0 bg-ink/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+      <div className="bg-surface rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-slate-900 p-6 text-white text-center relative">
+        <div className="bg-ink p-6 text-white text-center relative">
           <div className="flex items-center justify-center mb-4">
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center overflow-hidden">
               <img
@@ -76,7 +76,7 @@ export default function IdfierLoginModal({
 
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-white hover:text-gray-200 transition-colors"
+            className="absolute top-4 right-4 text-white hover:text-slate-200 transition-colors"
           >
             <svg
               className="w-6 h-6"

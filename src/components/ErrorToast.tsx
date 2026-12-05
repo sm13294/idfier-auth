@@ -9,7 +9,7 @@ export default function ErrorToast({ error, onClose }: ErrorToastProps) {
   if (!error) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 left-6 md:left-auto bg-white border-l-4 border-red-500 shadow-2xl rounded-lg p-4 max-w-sm mx-auto md:mx-0">
+    <div className="fixed bottom-6 right-6 left-6 md:left-auto bg-surface border-l-4 border-red-500 shadow-2xl rounded-lg p-4 max-w-sm mx-auto md:mx-0">
       <div className="flex items-center space-x-3">
         <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
           <svg

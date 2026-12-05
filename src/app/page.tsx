@@ -26,7 +26,7 @@ export default function Home() {
   } = useIdfierAuth();
 
   return (
-    <div className="relative min-h-screen bg-[#f4f7fa]">
+    <div className="relative min-h-screen bg-page">
       {/* A soft wash of IDfier's blue behind the top of the page */}
       <div
         aria-hidden

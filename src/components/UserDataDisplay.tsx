@@ -77,14 +77,14 @@ function MatchBadge({ match, score }: { match?: boolean; score?: number }) {
 
 function ProfilePicturePanel({ user }: { user: IdfierUser }) {
   return (
-    <section className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+    <section className="bg-surface rounded-2xl p-6 border border-gray-200 shadow-sm">
       <p className="text-xs font-bold text-blue-600 uppercase tracking-wide">Profile picture (scope: profilePicture)</p>
       {user.profilePicture ? (
         <div className="mt-4 flex flex-col sm:flex-row items-center gap-6">
           <img
             src={user.profilePicture}
             alt="Profile picture shared by IDfier"
-            className="w-32 h-32 rounded-full object-cover border-4 border-white shadow"
+            className="w-32 h-32 rounded-full object-cover border-4 border-surface shadow"
           />
           <div className="space-y-2 text-center sm:text-left">
             <p className="text-gray-700">The picture on the user&apos;s default IDfier profile.</p>
@@ -105,11 +105,11 @@ function ProfilePicturePanel({ user }: { user: IdfierUser }) {
 function PhotoMatchPanel({ user, sentPhoto }: { user: IdfierUser; sentPhoto: string | null }) {
   const checked = typeof user.photoMatch === "boolean";
   return (
-    <section className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+    <section className="bg-surface rounded-2xl p-6 border border-gray-200 shadow-sm">
       <p className="text-xs font-bold text-indigo-600 uppercase tracking-wide">Photo check (scope: photoMatch)</p>
       <div className="mt-4 flex flex-col sm:flex-row items-center gap-6">
         {sentPhoto ? (
-          <img src={sentPhoto} alt="The photo you gave this site" className="w-32 h-32 rounded-full object-cover border-4 border-white shadow" />
+          <img src={sentPhoto} alt="The photo you gave this site" className="w-32 h-32 rounded-full object-cover border-4 border-surface shadow" />
         ) : null}
         <div className="space-y-2 text-center sm:text-left">
           <p className="text-gray-700">
@@ -181,7 +181,7 @@ function OngoingAccessPanel({
   };
 
   return (
-    <section className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+    <section className="bg-surface rounded-2xl p-6 border border-gray-200 shadow-sm">
       <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide">Connected app</p>
 
       {access === "ongoing" ? (
@@ -246,8 +246,8 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
 
   return (
     <div className="max-w-5xl w-full mx-auto px-4">
-      <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="bg-slate-900 p-10 text-white text-center">
+      <div className="bg-surface rounded-3xl shadow-2xl overflow-hidden">
+        <div className="bg-ink p-10 text-white text-center">
           <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-5 overflow-hidden">
             <img src="/icon.png" alt="IDfier logo" className="w-20 h-20 object-cover" />
           </div>
@@ -279,7 +279,7 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
             {fields.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {fields.map(([key, value]) => (
-                  <div key={key} className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm">
+                  <div key={key} className="bg-surface rounded-xl p-5 border border-gray-200 shadow-sm">
                     <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">{labelFor(key)}</p>
                     <p className="text-lg font-semibold text-gray-900 break-words mt-1">{valueFor(key, value)}</p>
                   </div>
