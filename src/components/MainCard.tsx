@@ -14,9 +14,11 @@ interface MainCardProps {
   onOngoingLogin: () => void;
   /** An age check on its own, e.g. "ageOver18"; the site gets a yes or no */
   onAgeLogin: (ageCheck: string) => void;
+  /** The scenario shown first (back from an OpenID Connect sign-in: "oidc") */
+  initialDemo?: DemoId;
 }
 
-type DemoId = "profile" | "photo" | "ongoing" | "clip" | "age";
+export type DemoId = "profile" | "photo" | "ongoing" | "clip" | "age" | "oidc";
 
 /** Demo E: which check the visitor picked */
 type AgeChoice = "over18" | "over21" | "range";
@@ -119,6 +121,23 @@ const DEMOS: Demo[] = [
     cta: "Check age with IDfier",
     isNew: true,
   },
+  {
+    id: "oidc",
+    no: "06",
+    name: "OpenID Connect",
+    line: "A standard sign-in library and three settings",
+    title: "Sign in with IDfier, the standard way",
+    body: "This site uses an ordinary OpenID Connect library, set up with IDfier's address and the business's client ID and secret. It sends you to IDfier's sign-in page: scan the code there with the IDfier app, approve, and you come back here signed in.",
+    receives: [
+      ["sub", "A stable ID for you on this site"],
+      ["name, birthdate, preferred_username", "The profile scope"],
+      ["email", "The email scope"],
+      ["id_token", "All of it, signed by IDfier"],
+    ],
+    footnote: "No QR code on this site: IDfier's page shows it. Works with Auth.js, Keycloak, Auth0 and any other OpenID Connect client.",
+    cta: "Sign in with IDfier",
+    isNew: true,
+  },
 ];
 
 const receivesForAge = (scope: string | null): Array<[string, string]> => [
@@ -148,8 +167,8 @@ const IdfierMark = ({ className = "w-5 h-5" }: { className?: string }) => (
   </svg>
 );
 
-export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin, onAgeLogin }: MainCardProps) {
-  const [selected, setSelected] = useState<DemoId>("profile");
+export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin, onAgeLogin, initialDemo }: MainCardProps) {
+  const [selected, setSelected] = useState<DemoId>(initialDemo ?? "profile");
   const [ageChoice, setAgeChoice] = useState<AgeChoice>("over18");
   const [rangeMin, setRangeMin] = useState("18");
   const [rangeMax, setRangeMax] = useState("25");
@@ -225,7 +244,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin, onAgeL
         <div
           role="tablist"
           aria-label="Demo scenarios"
-          className="mt-8 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
+          className="mt-8 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-3 bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
         >
           {DEMOS.map((d) => {
             const active = d.id === selected;
@@ -396,7 +415,19 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin, onAgeL
           </dl>
         </div>
 
-        {demo.id === "clip" ? (
+        {demo.id === "oidc" ? (
+          <>
+            {/* A plain link: the site's server sends the browser on to IDfier */}
+            <a
+              href="/api/oidc/start"
+              className="mt-7 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-700 px-6 py-3.5 text-base font-semibold text-white transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+            >
+              <IdfierMark />
+              <span>{demo.cta}</span>
+            </a>
+            <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>
+          </>
+        ) : demo.id === "clip" ? (
           <>
             <ClipPanel />
             <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>

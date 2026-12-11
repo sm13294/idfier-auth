@@ -1,12 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import MainCard from "@/components/MainCard";
 import IdfierLoginModal from "@/components/IdfierLoginModal";
 import UserDataDisplay from "@/components/UserDataDisplay";
 import ErrorToast from "@/components/ErrorToast";
 import { useIdfierAuth } from "@/hooks/useIdfierAuth";
+import { oidcErrorMessage } from "@/lib/oidcErrors";
 
 export default function Home() {
+  // Demo F: back from an OpenID Connect sign-in that brought no result
+  const [oidcError, setOidcError] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("oidc_error");
+    if (!code) return;
+    setOidcError(oidcErrorMessage(code, params.get("oidc_error_description")));
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   const {
     userData,
     showIdfierLogin,
@@ -43,6 +55,9 @@ export default function Home() {
         {!userData ? (
           <>
             <MainCard
+              // Remounted on the OpenID Connect scenario after an error there
+              key={oidcError ? "oidc" : "demos"}
+              initialDemo={oidcError ? "oidc" : undefined}
               onLogin={handleIdfierLogin}
               onPhotoLogin={handlePhotoLogin}
               onOngoingLogin={handleOngoingLogin}
@@ -72,7 +87,13 @@ export default function Home() {
         )}
       </div>
 
-      <ErrorToast error={apiError} onClose={handleCloseError} />
+      <ErrorToast
+        error={apiError ?? oidcError}
+        onClose={() => {
+          handleCloseError();
+          setOidcError(null);
+        }}
+      />
     </div>
   );
 }
