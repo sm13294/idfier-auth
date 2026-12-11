@@ -168,16 +168,17 @@ export class IdfierService {
    * address opens the IDfier App Clip, where they scan their ID document or
    * sign in with their IDfier account. Uses one verification credit.
    *
-   * The demo's scopes without profilePicture: the clip offers signing in only
-   * for links without a face check, and App Review tries the clip with the
-   * review account.
+   * By default the demo's scopes without profilePicture: the clip offers
+   * signing in only for links without a face check, and App Review tries the
+   * clip with the review account. `scopes` asks for something else, such as
+   * an age check alone.
    */
-  createLink(): Promise<VerificationLink> {
+  createLink(scopes?: string[]): Promise<VerificationLink> {
     return this.post<VerificationLink>("/business/links", {
       expiresInDays: 1,
       sendEmail: false,
       createdBy: "IDfier business demo",
-      scopes: ["fullname", "email", "country", "handle", "personalNo", "dateOfBirth"],
+      scopes: scopes ?? ["fullname", "email", "country", "handle", "personalNo", "dateOfBirth"],
     });
   }
 

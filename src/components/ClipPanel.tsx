@@ -47,13 +47,21 @@ const show = (value: unknown) =>
         : "No"
       : String(value);
 
-export default function ClipPanel() {
+/**
+ * `ageCheck` (Demo E): the link asks only that check. `secondary`: the
+ * button is the second choice on the panel, so it isn't filled.
+ */
+export default function ClipPanel({ ageCheck, secondary = false }: { ageCheck?: string; secondary?: boolean } = {}) {
   const [state, setState] = useState<State>({ kind: "idle" });
 
   const create = async () => {
     setState({ kind: "creating" });
     try {
-      const response = await fetch("/api/link", { method: "POST" });
+      const response = await fetch("/api/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ageCheck ? { ageCheck } : {}),
+      });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
       const qr = await QRCode.toDataURL(body.data.url, {
@@ -105,10 +113,18 @@ export default function ClipPanel() {
   const buttonClass =
     "mt-7 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-700 px-6 py-3.5 text-base font-semibold text-white transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500";
 
+  const secondaryClass =
+    "mt-4 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-surface px-6 py-3.5 text-base font-semibold text-slate-800 transition-colors duration-200 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
+
   if (state.kind === "idle" || state.kind === "creating") {
     return (
       <>
-        <button type="button" onClick={create} disabled={state.kind === "creating"} className={buttonClass}>
+        <button
+          type="button"
+          onClick={create}
+          disabled={state.kind === "creating"}
+          className={secondary ? secondaryClass : buttonClass}
+        >
           {state.kind === "creating" ? "Creating the link…" : "Show App Clip code"}
         </button>
         <p className="mt-3 text-center text-xs text-slate-500">

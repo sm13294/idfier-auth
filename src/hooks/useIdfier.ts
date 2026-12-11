@@ -19,10 +19,11 @@ export interface PollHandlers {
 export const useIdfier = () => {
   /**
    * Starts a session. `photo` (a JPEG data URL) asks for a photoMatch check;
-   * `access: "ongoing"` asks to read the user's data again later.
+   * `access: "ongoing"` asks to read the user's data again later;
+   * `ageCheck` (e.g. "ageOver18") asks only that.
    */
   const createLoginRequest = useCallback(
-    async (options: { photo?: string; access?: "ongoing" } = {}): Promise<LoginSession> => {
+    async (options: { photo?: string; access?: "ongoing"; ageCheck?: string } = {}): Promise<LoginSession> => {
     const response = await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

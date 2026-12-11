@@ -4,6 +4,7 @@ import { useRef, useEffect, useState } from "react";
 import { IdfierQRCode } from "@/lib/services/IdfierQRCode";
 import type { AuthStatus, DemoMode } from "@/hooks/useIdfierAuth";
 import type { LoginSession } from "@/hooks/useIdfier";
+import { ageCheckQuestion } from "@/lib/ageCheck";
 
 interface IdfierLoginModalProps {
   isOpen: boolean;
@@ -12,12 +13,14 @@ interface IdfierLoginModalProps {
   qrCodeData: LoginSession | null;
   /** Demo B: the photo being checked */
   photo?: string | null;
+  /** Demo E: the age check asked for, e.g. "ageOver18" */
+  ageCheck?: string | null;
   apiError: string | null;
   onClose: () => void;
   onRetry: () => void;
 }
 
-const MODE_HINT: Record<DemoMode, string> = {
+const MODE_HINT: Record<Exclude<DemoMode, "age">, string> = {
   profile: "IDfier will share the picture on your IDfier profile and whether it matches your ID.",
   photo: "A photo check only: IDfier says whether the photo you gave us shows you. Nothing else is shared.",
   ongoing: "Connected app: this site asks to read your data again later, until you disconnect it in the IDfier app.",
@@ -29,10 +32,15 @@ export default function IdfierLoginModal({
   mode,
   qrCodeData,
   photo,
+  ageCheck,
   apiError,
   onClose,
   onRetry,
 }: IdfierLoginModalProps) {
+  const hint =
+    mode === "age"
+      ? `An age check only: IDfier answers whether you're ${ageCheck ? ageCheckQuestion(ageCheck) : "old enough"}, yes or no. Your name and date of birth aren't shared.`
+      : MODE_HINT[mode];
   const qrContainerRef = useRef<HTMLDivElement>(null);
   // The current signed payload (it changes every 2 s), for the phone button
   const [authPayload, setAuthPayload] = useState<string | null>(null);
@@ -72,7 +80,7 @@ export default function IdfierLoginModal({
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">Login with IDfier</h2>
           <p className="text-slate-300 mt-1">Scan the QR code to continue</p>
-          <p className="text-slate-400 text-sm mt-2">{MODE_HINT[mode]}</p>
+          <p className="text-slate-400 text-sm mt-2">{hint}</p>
 
           <button
             onClick={onClose}

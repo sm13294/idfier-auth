@@ -16,9 +16,11 @@ export default function Home() {
     mode,
     sentPhoto,
     access,
+    ageCheck,
     handleIdfierLogin,
     handlePhotoLogin,
     handleOngoingLogin,
+    handleAgeLogin,
     handleRetry,
     handleCloseModal,
     handleLogout,
@@ -44,6 +46,7 @@ export default function Home() {
               onLogin={handleIdfierLogin}
               onPhotoLogin={handlePhotoLogin}
               onOngoingLogin={handleOngoingLogin}
+              onAgeLogin={handleAgeLogin}
             />
             <IdfierLoginModal
               isOpen={showIdfierLogin}
@@ -51,6 +54,7 @@ export default function Home() {
               mode={mode}
               qrCodeData={qrCodeData}
               photo={sentPhoto}
+              ageCheck={ageCheck}
               apiError={apiError}
               onClose={handleCloseModal}
               onRetry={handleRetry}
@@ -62,6 +66,7 @@ export default function Home() {
             mode={mode}
             sentPhoto={sentPhoto}
             access={access}
+            ageCheck={ageCheck}
             onLogout={handleLogout}
           />
         )}

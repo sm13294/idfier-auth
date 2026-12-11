@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { IdfierUser } from "@/hooks/useIdfier";
 import type { DemoMode } from "@/hooks/useIdfierAuth";
+import { ageCheckLabel, ageCheckQuestion } from "@/lib/ageCheck";
 
 interface UserDataDisplayProps {
   userData: IdfierUser;
@@ -11,6 +12,8 @@ interface UserDataDisplayProps {
   sentPhoto: string | null;
   /** "ongoing" when the user agreed to ongoing access (Demo C) */
   access: "once" | "ongoing";
+  /** The age check asked for (Demo E), e.g. "ageOver18" */
+  ageCheck: string | null;
   onLogout: () => void;
 }
 
@@ -43,6 +46,7 @@ const LABELS: Record<string, string> = {
 
 const labelFor = (key: string) =>
   LABELS[key] ??
+  ageCheckLabel(key) ??
   key
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/^./, (c) => c.toUpperCase());
@@ -126,6 +130,31 @@ function PhotoMatchPanel({ user, sentPhoto }: { user: IdfierUser; sentPhoto: str
           )}
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Demo E: the one answer this site got, yes or no. */
+function AgeCheckPanel({ user, scope }: { user: IdfierUser; scope: string }) {
+  const answer = user[scope];
+  return (
+    <section className="bg-surface rounded-2xl p-6 border border-gray-200 shadow-sm">
+      <p className="text-xs font-bold text-blue-600 uppercase tracking-wide">
+        Age check (scope: <span className="normal-case">{scope}</span>)
+      </p>
+      <p className="mt-4 text-gray-700">Is this person {ageCheckQuestion(scope)}?</p>
+      <p
+        className={`mt-2 text-4xl font-bold ${
+          answer === true ? "text-green-700" : answer === false ? "text-amber-700" : "text-gray-500"
+        }`}
+      >
+        {answer === true ? "Yes" : answer === false ? "No" : "Not verified"}
+      </p>
+      <p className="mt-3 text-sm text-gray-600">
+        {typeof answer === "boolean"
+          ? "IDfier worked this out from the date of birth on the verified ID. This site never sees the date of birth."
+          : "IDfier has no verified date of birth for this person, so the answer was left out. Treat it as no."}
+      </p>
     </section>
   );
 }
@@ -236,12 +265,21 @@ function OngoingAccessPanel({
   );
 }
 
-export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, access, onLogout }: UserDataDisplayProps) {
+export default function UserDataDisplay({
+  userData: loginData,
+  mode,
+  sentPhoto,
+  access,
+  ageCheck,
+  onLogout,
+}: UserDataDisplayProps) {
   // Demo C: the data shown is replaced by each read; null once access is gone
   const [readData, setReadData] = useState<IdfierUser | null | undefined>(undefined);
   const userData: IdfierUser = readData === undefined ? loginData : readData ?? { id: loginData.id };
   const accessGone = readData === null;
-  const fields = Object.entries(userData).filter(([key]) => key !== "id" && !FACE_FIELDS.has(key));
+  const fields = Object.entries(userData).filter(
+    ([key]) => key !== "id" && !FACE_FIELDS.has(key) && !(mode === "age" && key === ageCheck),
+  );
   const hasProfilePictureScope = "profilePicture" in userData;
 
   return (
@@ -252,7 +290,7 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
             <img src="/icon.png" alt="IDfier logo" className="w-20 h-20 object-cover" />
           </div>
           <h1 className="text-3xl font-bold mb-2">
-            {mode === "photo" ? "Photo check done" : "Signed in with IDfier"}
+            {mode === "photo" ? "Photo check done" : mode === "age" ? "Age check done" : "Signed in with IDfier"}
           </h1>
           <p className="text-slate-300 text-lg">This is what the business receives.</p>
         </div>
@@ -261,6 +299,8 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
           {/* The demo's face check first, then any other check the client has */}
           {mode === "ongoing" ? (
             <OngoingAccessPanel id={loginData.id} access={access} onRead={setReadData} />
+          ) : mode === "age" && ageCheck ? (
+            <AgeCheckPanel user={userData} scope={ageCheck} />
           ) : mode === "photo" ? (
             <PhotoMatchPanel user={userData} sentPhoto={sentPhoto} />
           ) : (
@@ -273,6 +313,16 @@ export default function UserDataDisplay({ userData: loginData, mode, sentPhoto, 
               A photo check shares nothing else: no name, no email, no other data. Only the answer
               above, and an ID for this site.
             </p>
+          ) : mode === "age" && fields.length === 0 ? (
+            <>
+              <p className="text-sm text-gray-600">
+                An age check shares nothing else: no name, no date of birth, no other data. Only the answer
+                above, and an ID for this site.
+              </p>
+              <p className="text-xs text-gray-500">
+                User ID for this site: <span className="font-mono break-all">{userData.id}</span>
+              </p>
+            </>
           ) : (
           <section>
             <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Verified data</p>

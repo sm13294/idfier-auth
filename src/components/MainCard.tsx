@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { photoToJpegDataUrl } from "@/lib/photo";
+import { MAX_AGE, ageCheckQuestion, ageOverScope, ageRangeScope } from "@/lib/ageCheck";
 import ClipPanel from "./ClipPanel";
 
 interface MainCardProps {
@@ -11,9 +12,20 @@ interface MainCardProps {
   onPhotoLogin: (photo: string) => void;
   /** Sign in with ongoing access; the site only stores the user's id */
   onOngoingLogin: () => void;
+  /** An age check on its own, e.g. "ageOver18"; the site gets a yes or no */
+  onAgeLogin: (ageCheck: string) => void;
 }
 
-type DemoId = "profile" | "photo" | "ongoing" | "clip";
+type DemoId = "profile" | "photo" | "ongoing" | "clip" | "age";
+
+/** Demo E: which check the visitor picked */
+type AgeChoice = "over18" | "over21" | "range";
+
+const AGE_CHOICES: Array<[AgeChoice, string]> = [
+  ["over18", "18 or older"],
+  ["over21", "21 or older"],
+  ["range", "In an age range"],
+];
 
 interface Demo {
   id: DemoId;
@@ -94,7 +106,32 @@ const DEMOS: Demo[] = [
     cta: "Show App Clip code",
     isNew: true,
   },
+  {
+    id: "age",
+    no: "05",
+    name: "Age check",
+    line: "Old enough? Yes or no, and nothing else",
+    title: "Check an age, and nothing else",
+    body: "Pick the check. Approve it in the IDfier app, or without the app in the App Clip. This site gets only a yes or no.",
+    // Filled in from the check picked (receivesForAge)
+    receives: [],
+    footnote: "No name, no date of birth: IDfier works the answer out from your verified ID. In the app, this needs IDfier 2.5.2 or later.",
+    cta: "Check age with IDfier",
+    isNew: true,
+  },
 ];
+
+const receivesForAge = (scope: string | null): Array<[string, string]> => [
+  [scope ?? "ageOver…", `Yes or no: you're ${scope ? ageCheckQuestion(scope) : "old enough"}`],
+  ["id", "With the app or an IDfier account. None for a one-time document check"],
+];
+
+/** A whole age from 0 to MAX_AGE typed in a field, or null. */
+const ageField = (value: string): number | null => {
+  if (!/^\d{1,3}$/.test(value.trim())) return null;
+  const age = Number(value);
+  return age <= MAX_AGE ? age : null;
+};
 
 const IdfierMark = ({ className = "w-5 h-5" }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 148 148" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -111,8 +148,11 @@ const IdfierMark = ({ className = "w-5 h-5" }: { className?: string }) => (
   </svg>
 );
 
-export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: MainCardProps) {
+export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin, onAgeLogin }: MainCardProps) {
   const [selected, setSelected] = useState<DemoId>("profile");
+  const [ageChoice, setAgeChoice] = useState<AgeChoice>("over18");
+  const [rangeMin, setRangeMin] = useState("18");
+  const [rangeMax, setRangeMax] = useState("25");
   const fileInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -135,11 +175,32 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
     }
   };
 
+  // The age check scope, or null while the range typed isn't one
+  const min = ageField(rangeMin);
+  const max = ageField(rangeMax);
+  const ageScope =
+    ageChoice === "over18"
+      ? ageOverScope(18)
+      : ageChoice === "over21"
+        ? ageOverScope(21)
+        : min !== null && max !== null && min < max
+          ? ageRangeScope(min, max)
+          : null;
+  const rangeError =
+    ageChoice === "range" && ageScope === null
+      ? min === null || max === null
+        ? `Enter two ages from 0 to ${MAX_AGE}.`
+        : "The first age must be lower than the second."
+      : null;
+  const receives = demo.id === "age" ? receivesForAge(ageScope) : demo.receives;
+
   const needsPhoto = demo.id === "photo" && !photo;
   const start = () => {
     if (demo.id === "profile") onLogin();
     else if (demo.id === "ongoing") onOngoingLogin();
-    else if (photo) onPhotoLogin(photo);
+    else if (demo.id === "age") {
+      if (ageScope) onAgeLogin(ageScope);
+    } else if (photo) onPhotoLogin(photo);
   };
 
   return (
@@ -164,7 +225,7 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
         <div
           role="tablist"
           aria-label="Demo scenarios"
-          className="mt-8 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-4 bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
+          className="mt-8 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 bg-slate-200/60 p-1 lg:mt-10 lg:grid-cols-1 lg:gap-0 lg:rounded-none lg:bg-transparent lg:p-0"
         >
           {DEMOS.map((d) => {
             const active = d.id === selected;
@@ -263,10 +324,70 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
           </div>
         ) : null}
 
+        {demo.id === "age" ? (
+          <fieldset className="mt-6 rounded-2xl bg-slate-50 p-4">
+            <legend className="sr-only">The age check</legend>
+            <p className="text-sm font-semibold text-slate-800" aria-hidden>
+              Ask whether you&apos;re
+            </p>
+            <div role="radiogroup" aria-label="Ask whether you're" className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {AGE_CHOICES.map(([choice, label]) => {
+                const checked = ageChoice === choice;
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    onClick={() => setAgeChoice(choice)}
+                    className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                      checked
+                        ? "border-brand-700 bg-surface text-brand-800 dark:border-brand-500 dark:text-brand-100"
+                        : "border-slate-300 bg-surface text-slate-600 hover:border-slate-400"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {ageChoice === "range" ? (
+              <div className="mt-3">
+                <div className="flex items-center gap-2 text-sm text-slate-700">
+                  <label htmlFor="age-min">From</label>
+                  <input
+                    id="age-min"
+                    inputMode="numeric"
+                    value={rangeMin}
+                    onChange={(e) => setRangeMin(e.target.value)}
+                    aria-invalid={rangeError !== null}
+                    className="w-16 rounded-lg border border-slate-300 bg-surface px-2 py-1.5 text-center text-slate-900"
+                  />
+                  <label htmlFor="age-max">to</label>
+                  <input
+                    id="age-max"
+                    inputMode="numeric"
+                    value={rangeMax}
+                    onChange={(e) => setRangeMax(e.target.value)}
+                    aria-invalid={rangeError !== null}
+                    className="w-16 rounded-lg border border-slate-300 bg-surface px-2 py-1.5 text-center text-slate-900"
+                  />
+                  <span>years old, both included</span>
+                </div>
+                {rangeError ? (
+                  <p role="alert" className="mt-1.5 text-xs text-red-600">
+                    {rangeError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </fieldset>
+        ) : null}
+
         <div className="mt-7">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">This site receives</p>
           <dl className="mt-2 divide-y divide-slate-100 border-y border-slate-100">
-            {demo.receives.map(([field, meaning]) => (
+            {receives.map(([field, meaning]) => (
               <div key={field} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,11rem)_1fr]">
                 <dt className="font-mono text-[13px] text-slate-900 break-words">{field}</dt>
                 <dd className="text-sm text-slate-600">{meaning}</dd>
@@ -279,6 +400,26 @@ export default function MainCard({ onLogin, onPhotoLogin, onOngoingLogin }: Main
           <>
             <ClipPanel />
             <p className="mt-3 text-center text-xs text-slate-500">{demo.footnote}</p>
+          </>
+        ) : demo.id === "age" ? (
+          <>
+            <button
+              type="button"
+              onClick={start}
+              disabled={!ageScope}
+              className="mt-7 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-brand-700 px-6 py-3.5 text-base font-semibold text-white transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            >
+              <IdfierMark />
+              <span>{demo.cta}</span>
+            </button>
+            {ageScope ? (
+              <>
+                <p className="mt-6 text-center text-sm text-slate-600">No IDfier app? Use the App Clip on an iPhone.</p>
+                {/* A new link for each check: the link carries its scope */}
+                <ClipPanel key={ageScope} ageCheck={ageScope} secondary />
+              </>
+            ) : null}
+            <p className="mt-4 text-center text-xs text-slate-500">{demo.footnote}</p>
           </>
         ) : (
           <>
